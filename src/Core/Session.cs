@@ -6,7 +6,7 @@ using System.IO.Compression;
 
 namespace StackNow.Core
 {
-    public struct Key3 { public int Tick; public byte Code; public ushort Arg; }     // Code = Act | (누름 ? 0x80 : 0) · 문지르기는 0x20 시작 / 0x21 끌기 / 0x22 떼기 + 칸(Arg)
+    public struct Key3 { public int Tick; public byte Code; public ushort Arg; }     // Code = Act | (누름 ? 0x80 : 0) · 문지르기는 0x20 시작 / 0x21 끌기 / 0x22 떼기 + 칸(Arg) · 0x23 기울이는 쪽 (Arg 0 왼쪽 1 오른쪽, 폰을 기울일 때)
 
     public sealed class Session
     {
@@ -30,7 +30,7 @@ namespace StackNow.Core
         public void Release(Act a) { if (Ended) return; if (Recording) Log.Add(new Key3 { Tick = Me.Tick, Code = (byte)a }); Me.Release(a); }
 
         /// <summary>문지르기: 0 시작 · 1 끌기 · 2 떼기</summary>
-        public bool Rub(int kind, int cell) { if (Ended) return false; if (Recording) Log.Add(new Key3 { Tick = Me.Tick, Code = (byte)(0x20 | kind), Arg = (ushort)cell }); if (kind == 0) return Me.RubStart(cell); if (kind == 1) return Me.RubTo(cell); Me.RubEnd(); return true; }
+        public bool Rub(int kind, int cell) { if (Ended) return false; if (Recording) Log.Add(new Key3 { Tick = Me.Tick, Code = (byte)(0x20 | kind), Arg = (ushort)cell }); if (kind == 0) return Me.RubStart(cell); if (kind == 1) return Me.RubTo(cell); if (kind == 3) { Me.Facing = cell == 0 ? -1 : 1; return true; } Me.RubEnd(); return true; }
 
         public void Step()
         {
@@ -80,7 +80,7 @@ namespace StackNow.Core
                 for (int i = 0; i < n; i++)
                 {
                     int d = 0, s = 0; byte b; do { b = r.ReadByte(); d |= (b & 0x7f) << s; s += 7; } while (b >= 0x80);
-                    t += d; byte code = r.ReadByte(); bool rub = (code & 0xE0) == 0x20; if (rub ? code > 0x22 : (code & 0x7f) > 13) throw new InvalidDataException("StackNow replay");
+                    t += d; byte code = r.ReadByte(); bool rub = (code & 0xE0) == 0x20; if (rub ? code > 0x23 : (code & 0x7f) > 13) throw new InvalidDataException("StackNow replay");
                     p.Log.Add(new Key3 { Tick = t, Code = code, Arg = rub ? r.ReadUInt16() : (ushort)0 });
                 }
                 return p;

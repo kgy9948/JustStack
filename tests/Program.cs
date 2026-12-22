@@ -247,7 +247,7 @@ namespace StackNow.Tests
                 if (r.Next(9) == 0) { int a = r.Next(acts); if (a == 3 && r.Next(3) > 0) a = 0; down[a] = !down[a]; if (down[a]) s.Press((Act)a); else s.Release((Act)a); }
                 if (c.Touch && r.Next(20) == 0)
                 {
-                    int w = c.Width, k = r.Next(8); if (k == 0) s.Rub(2, 0); else if (!s.Me.Rubbing) { at = r.Next(w * 6); s.Rub(0, at); } else { int d = r.Next(4); int to = s.Me.RubAt + (d == 0 ? 1 : d == 1 ? -1 : d == 2 ? w : -w); if (to >= 0) s.Rub(1, to); }
+                    int w = c.Width, k = r.Next(9); if (k == 0) s.Rub(2, 0); else if (k == 8) s.Rub(3, r.Next(2)); else if (!s.Me.Rubbing) { at = r.Next(w * 6); s.Rub(0, at); } else { int d = r.Next(4); int to = s.Me.RubAt + (d == 0 ? 1 : d == 1 ? -1 : d == 2 ? w : -w); if (to >= 0) s.Rub(1, to); }
                 }
                 s.Step(); s.Me.Events.Clear(); s.Foe?.Events.Clear();
             }

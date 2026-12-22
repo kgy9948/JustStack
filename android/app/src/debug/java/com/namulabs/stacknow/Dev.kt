@@ -1,0 +1,18 @@
+// 시험용(debug 빌드에만): adb am start --es screen play --es mode Penta --es bot 4 …  화면을 바로 열고, 자동 진행 · 프레임 시간 기록
+package com.namulabs.stacknow
+import com.namulabs.stacknow.core.*
+object Dev {
+    fun start(m: MainActivity, a: App): Screen? {
+        val i = m.intent; i.getStringExtra("lang")?.let { Opt.lang = it }; i.getStringExtra("theme")?.let { Opt.theme = it }; i.getStringExtra("control")?.let { Opt.control = it.toInt() }; if (i.hasExtra("screen")) { Opt.ready = true; a.applyOptions() }
+        val sec = i.getStringExtra("bench")?.toLong(); if (sec != null) android.os.Handler(m.mainLooper).postDelayed({ a.frames = 0; android.os.Handler(m.mainLooper).postDelayed({ report(a, sec) }, sec * 1000) }, 2500)
+        val home = { HomeScreen(a) }
+        return when (i.getStringExtra("screen")) { "home" -> home(); "mode" -> ModeScreen(a, Mode.valueOf(i.getStringExtra("mode")!!)); "puzzles" -> PuzzleScreen(a); "lessons" -> LessonScreen(a); "records" -> RecordScreen(a); "help" -> HelpScreen(a); "settings" -> SettingsScreen(a); "first" -> FirstRun(a)
+            "lesson" -> { val k = i.getStringExtra("index")!!.toInt(); PlayScreen(a, Lessons.all[k].phoneConfig(k)) { LessonScreen(a) } }; "puzzle" -> { val k = i.getStringExtra("index")!!.toInt(); PlayScreen(a, Data.puzzles[k].config(k)) { PuzzleScreen(a) } }
+            "play" -> PlayScreen(a, Opt.mode(Mode.valueOf(i.getStringExtra("mode")!!))) { HomeScreen(a) }.also { p -> i.getStringExtra("bot")?.let { b -> p.auto = Bot(b.toInt(), 3).apply { pace = 60; fourWide = i.getStringExtra("mode") == "Four" } } }
+            else -> null }
+    }
+    private fun report(a: App, sec: Long) {
+        val n = minOf(a.frames, 4096); val t = a.times.take(n).sorted(); val w = a.work.take(n).sorted(); fun p(x: List<Float>, q: Double) = x[(x.size * q).toInt().coerceAtMost(x.size - 1)]
+        android.util.Log.i("SNBENCH", "frames $n fps ${n / sec} | interval median ${p(t, .5)} p99 ${p(t, .99)} max ${t.last()} | draw median ${p(w, .5)} p99 ${p(w, .99)} max ${w.last()} | java heap ${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576} MB pss ${android.os.Debug.getPss() / 1024} MB")
+    }
+}

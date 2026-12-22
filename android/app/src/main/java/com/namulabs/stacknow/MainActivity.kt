@@ -1,0 +1,127 @@
+// 창 · 화면 갱신 · 센서(흔들기, 휙 기울이기) · 진동
+package com.namulabs.stacknow
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.net.Uri
+import android.os.*
+import android.view.*
+import com.namulabs.stacknow.core.*
+import kotlin.math.*
+
+enum class Hap { Tick, Click, Thud, Heavy, Deny, Wave, Wood, Stone }
+
+/** 결마다 다른 진동: 물결은 부풀었다 꺼지고, 나뭇결은 톡톡톡, 돌결은 한 번 묵직하게 */
+class Haptic(c: Context) {
+    private val v: Vibrator? = if (Build.VERSION.SDK_INT >= 31) (c.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator else @Suppress("DEPRECATION") c.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    private val has = v?.hasVibrator() == true; private val amp = has && v!!.hasAmplitudeControl()
+    private fun one(ms: Long, a: Int) = VibrationEffect.createOneShot(ms, if (amp) a else VibrationEffect.DEFAULT_AMPLITUDE); private fun wave(t: LongArray, a: IntArray) = if (amp) VibrationEffect.createWaveform(t, a, -1) else VibrationEffect.createWaveform(t, -1)
+    private val fx by lazy {
+        val pre = Build.VERSION.SDK_INT >= 29; mapOf(Hap.Tick to if (pre) VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK) else one(8, 50), Hap.Click to if (pre) VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK) else one(14, 100), Hap.Thud to one(18, 130), Hap.Heavy to if (pre) VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK) else one(30, 220), Hap.Deny to wave(longArrayOf(0, 18, 40, 18), intArrayOf(0, 90, 0, 90)),
+            Hap.Wave to wave(longArrayOf(0, 25, 25, 30, 25, 25), intArrayOf(0, 40, 90, 140, 80, 30)), Hap.Wood to wave(longArrayOf(0, 10, 30, 10, 30, 12), intArrayOf(0, 130, 0, 110, 0, 150)), Hap.Stone to one(48, 230))
+    }
+    fun play(h: Hap) { if (has && Opt.haptic) runCatching { v!!.vibrate(fx[h]!!) } }
+}
+
+class App(val act: MainActivity, val redraw: () -> Unit) {
+    val g = Gfx(); val ui = Ui(g); val tiles = Tiles(); val sfx = Sfx(); val haptic = Haptic(act); var skin = Opt.skin(act); lateinit var cur: Screen; private var fade = 1f; var pad = false
+    val times = FloatArray(4096); val work = FloatArray(4096); var frames = 0
+    init { ui.k = skin; ui.onClick = { sfx.play(Snd.Click); haptic.play(Hap.Click) } }
+    fun go(s: Screen) { if (this::cur.isInitialized) cur.leave(); cur = s; fade = 1f; ui.leave(); redraw() }
+    fun watch(file: String, from: () -> Screen) { runCatching { go(PlayScreen(this, Store.open(file), from)) }.onFailure { sfx.play(Snd.Deny) } }
+    fun applyOptions() { Opt.save(); I18n.init(act, Opt.lang); skin = Opt.skin(act); ui.k = skin; sfx.sfx = Opt.sfx / 100f; sfx.music = Opt.music / 100f; act.bars(); act.sensors(); redraw() }
+    fun open(url: String) { runCatching { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+    /** 메일 앱에 앱 버전 · 기기 이름만 채워 열어 줌. 보내는 것은 사용자가 */
+    fun bug() { runCatching { act.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:kgy9948@naver.com?subject=" + Uri.encode("[StackNow ${BuildConfig.VERSION_NAME} Android]") + "&body=" + Uri.encode("\n\n---\n${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")))) }.onFailure { open("https://github.com/kgy9948/StackNow/issues") } }
+    fun paint(c: Canvas, dt: Float): Boolean {
+        g.c = c; c.drawColor(skin.bg); c.save(); c.scale(g.s, g.s); val bx = g.w * .95f; val by = g.h * 1.02f; for (i in 1 until 16) g.ring(bx, by, i * 40f, alpha(skin.edge, if (skin.dark) .30f else .45f), if (i % 4 == 0) 2f else 1f)
+        ui.dt = dt; ui.begin(); cur.draw(dt); ui.end(); if (fade > .01f) { g.rect(0f, 0f, g.w, g.h, alpha(skin.bg, fade)); fade -= dt * 7 }
+        if (Opt.fps && frames > 60) { val n = min(frames, 240); var s = 0f; var m = 0f; var w = 0f; for (i in 1..n) { val t = times[(frames - i) and 4095]; s += t; m = max(m, t); w += work[(frames - i) and 4095] }; g.text(String.format(java.util.Locale.US, "%.0f fps · max %.1f · cpu %.2f ms", 1000 * n / s, m, w / n), g.left + 60, g.h - g.bottom - 4, 10f, skin.sub) }
+        c.restore(); return cur.animating || fade > .01f
+    }
+}
+
+class GameView(private val act: MainActivity) : View(act) {
+    val app = App(act) { postInvalidateOnAnimation() }; private var last = 0L; private var playTouch = false
+    init { isFocusable = true; isFocusableInTouchMode = true; keepScreenOn = false }
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { app.g.size(w, h, resources.displayMetrics.density); insets(rootWindowInsets) }
+    fun insets(i: WindowInsets?) {
+        if (i == null || app.g.w == 0f) return; val s = app.g.s; var l = 0; var t = 0; var r = 0; var b = 0
+        if (Build.VERSION.SDK_INT >= 30) { val q = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); l = q.left; t = q.top; r = q.right; b = q.bottom } else { @Suppress("DEPRECATION") run { l = i.systemWindowInsetLeft; t = i.systemWindowInsetTop; r = i.systemWindowInsetRight; b = i.systemWindowInsetBottom }; if (Build.VERSION.SDK_INT >= 28) i.displayCutout?.let { l = max(l, it.safeInsetLeft); t = max(t, it.safeInsetTop); r = max(r, it.safeInsetRight); b = max(b, it.safeInsetBottom) } }
+        app.g.left = l / s; app.g.top = t / s; app.g.right = r / s; app.g.bottom = b / s; invalidate()
+    }
+    override fun onApplyWindowInsets(i: WindowInsets): WindowInsets { insets(i); return i }
+    override fun onDraw(c: Canvas) {
+        val now = System.nanoTime(); val dt = if (last == 0L) .016f else (now - last) / 1e9f; last = now; val more = app.paint(c, min(dt, .25f)); keepScreenOn = app.cur is PlayScreen
+        app.times[app.frames and 4095] = dt * 1000; app.work[app.frames and 4095] = (System.nanoTime() - now) / 1e6f; app.frames++; if (more) postInvalidateOnAnimation() else last = 0
+    }
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        app.pad = false; if (e.actionMasked == MotionEvent.ACTION_DOWN) { requestUnbufferedDispatch(e); playTouch = false }; if (app.cur.touch(e)) { if (e.actionMasked == MotionEvent.ACTION_DOWN) playTouch = true; postInvalidateOnAnimation(); return true }; if (playTouch) return true
+        val x = e.x / app.g.s; val y = e.y / app.g.s; when (e.actionMasked) { MotionEvent.ACTION_DOWN -> app.ui.touchDown(x, y); MotionEvent.ACTION_MOVE -> app.ui.touchMove(x, y); MotionEvent.ACTION_UP -> app.ui.touchUp(x, y); MotionEvent.ACTION_CANCEL -> app.ui.cancel() }; postInvalidateOnAnimation(); return true
+    }
+    override fun onKeyDown(k: Int, e: KeyEvent): Boolean { app.pad = e.isFromSource(InputDevice.SOURCE_GAMEPAD); if (e.repeatCount == 0 && app.cur.key(k, true)) { postInvalidateOnAnimation(); return true }; return e.repeatCount > 0 && k != KeyEvent.KEYCODE_BACK && k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN || super.onKeyDown(k, e) }
+    override fun onKeyUp(k: Int, e: KeyEvent): Boolean = app.cur.key(k, false) || super.onKeyUp(k, e)
+    private var hat = 0
+    /** 게임패드의 십자키 축 */
+    override fun onGenericMotionEvent(e: MotionEvent): Boolean {
+        if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return super.onGenericMotionEvent(e); app.pad = true; val hx = e.getAxisValue(MotionEvent.AXIS_HAT_X); val hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y); val sx = e.getAxisValue(MotionEvent.AXIS_X); val n = (if (hx < -.5f || sx < -.6f) 1 else 0) or (if (hx > .5f || sx > .6f) 2 else 0) or (if (hy < -.5f) 4 else 0) or (if (hy > .5f) 8 else 0); val d = n xor hat; hat = n
+        for ((bit, k) in arrayOf(1 to KeyEvent.KEYCODE_DPAD_LEFT, 2 to KeyEvent.KEYCODE_DPAD_RIGHT, 4 to KeyEvent.KEYCODE_DPAD_UP, 8 to KeyEvent.KEYCODE_DPAD_DOWN)) if (d and bit != 0) app.cur.key(k, n and bit != 0); postInvalidateOnAnimation(); return true
+    }
+}
+
+class MainActivity : Activity(), SensorEventListener {
+    private lateinit var view: GameView; private var sm: SensorManager? = null; private var on = false; private var resumed = false
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b); Opt.load(this); I18n.init(this, Opt.lang); Store.load(this); sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager; view = GameView(this); setContentView(view); val a = view.app; a.sfx.sfx = Opt.sfx / 100f; a.sfx.music = Opt.music / 100f
+        if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }; if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        // 화면이 낼 수 있는 가장 높은 주사율로
+        @Suppress("DEPRECATION") val d = windowManager.defaultDisplay; val cm = d.mode; d.supportedModes.filter { it.physicalWidth == cm.physicalWidth && it.physicalHeight == cm.physicalHeight }.maxByOrNull { it.refreshRate }?.let { m -> window.attributes = window.attributes.apply { preferredDisplayModeId = m.modeId } }
+        a.go(start(a)); bars(); Update.check(false) { view.postInvalidate() }; if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
+    }
+    private fun start(a: App): Screen { if (BuildConfig.DEBUG) Dev.start(this, a)?.let { return it }; return if (Opt.ready) HomeScreen(a) else FirstRun(a) }
+    private fun back() { if (!view.app.cur.back()) finish() else view.invalidate() }
+    @Deprecated("") override fun onBackPressed() = back()
+    fun bars() {
+        val dark = view.app.skin.dark
+        if (Build.VERSION.SDK_INT >= 30) view.post { window.insetsController?.let { c -> c.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()); c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; val f = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS; c.setSystemBarsAppearance(if (dark) 0 else f, f) } }
+        else @Suppress("DEPRECATION") run { window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION }
+    }
+    override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) bars() }
+    override fun onConfigurationChanged(n: Configuration) { super.onConfigurationChanged(n); val a = view.app; I18n.init(this, Opt.lang); a.skin = Opt.skin(this); a.ui.k = a.skin; view.setBackgroundColor(0); bars(); view.invalidate() }
+    override fun onResume() { super.onResume(); resumed = true; view.app.sfx.resume(); sensors(); view.invalidate() }
+    override fun onPause() { super.onPause(); resumed = false; view.app.cur.blur(); view.app.sfx.pause(); sensors() }
+
+    fun sensors() {
+        val want = resumed && Opt.motion; if (want == on) return; on = want; val s = sm ?: return
+        if (want) for (t in intArrayOf(Sensor.TYPE_ACCELEROMETER, Sensor.TYPE_GYROSCOPE)) s.getDefaultSensor(t)?.let { s.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) } else s.unregisterListener(this)
+    }
+    private val shake = ShakeDetector(); private var flickAt = 0L
+    override fun onSensorChanged(e: SensorEvent) {
+        val t = SystemClock.uptimeMillis()
+        if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) { if (shake.add(e.values[0], e.values[1], e.values[2], t)) { view.app.cur.shaken(); view.invalidate(); flickAt = t } }
+        else {
+            // 휙 기울이기: 화면 세로축을 중심으로 빠르게 도는 순간 (흔드는 중에는 무시)
+            @Suppress("DEPRECATION") val r = when (windowManager.defaultDisplay.rotation) { Surface.ROTATION_90 -> -e.values[0]; Surface.ROTATION_180 -> -e.values[1]; Surface.ROTATION_270 -> e.values[0]; else -> e.values[1] }
+            if (abs(r) > 5.5f && t - flickAt > 900 && !shake.busy(t)) { flickAt = t; view.app.cur.flicked(if (r > 0) 1 else -1); view.invalidate() }
+        }
+    }
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+}
+
+/** 짧게 흔들기: 0.6초 안에 방향이 세 번 뒤집히는 큰 움직임 */
+class ShakeDetector {
+    private val grav = FloatArray(3); private var init = false; private var axis = 0; private var sg = 0f; private var n = 0; private var first = 0L; private var last = 0L; private var fired = -2000L
+    fun busy(t: Long) = t - last < 250
+    fun add(x: Float, y: Float, z: Float, t: Long): Boolean {
+        val v = floatArrayOf(x, y, z); if (!init) { v.copyInto(grav); init = true }; for (i in 0..2) { grav[i] += (v[i] - grav[i]) * .1f; v[i] -= grav[i] }; val m = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (m < 11f) return false
+        val ax = (0..2).maxByOrNull { abs(v[it]) }!!; val s = sign(v[ax]); if (t - first > 600) { n = 0; first = t }; if (n == 0 || (ax == axis && s != sg)) { if (n == 0) first = t; n++; axis = ax; sg = s; last = t }
+        if (n >= 3 && t - fired > 900) { fired = t; n = 0; return true }; return false
+    }
+}

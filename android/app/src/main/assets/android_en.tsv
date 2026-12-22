@@ -1,0 +1,54 @@
+손끝: 문지르기	Fingertip: Rub
+손끝은 폰에서만 쓰는 힘입니다. 쌓인 칸을 꾹 누르고 있다가 진동이 오면 옆 칸으로 끄세요. 지나간 칸이 처음 칸의 결로 물듭니다(다섯 칸까지). 그동안 조각은 멈춥니다.	Fingertip power only exists on the phone. Press and hold a stacked cell until it buzzes, then drag to the cells next to it. They take on the first cell's grain, up to five of them, while the falling piece waits.
+문질러서 덩이 만들기	Rub cells into a bond
+손끝: 흔들어 털기	Fingertip: Shake
+폰을 짧게 흔들면(또는 '털기') 위쪽 여섯 줄의 칸이 빈칸으로 내려앉습니다. 찬 줄은 다음 조각을 놓을 때 지워집니다.	Give the phone a short shake (or tap Shake) and the cells in the top six rows drop into the gaps below. Rows that fill up clear when you place the next piece.
+털어서 줄 지우기	Shake, then clear a line
+손끝: 두 손가락으로 가르기	Fingertip: Split
+두 손가락을 판에 대고 벌리면(또는 '가르기') 판이 바로 갈라져 여덟 조각 동안 반 줄씩 지워집니다. 손끝은 칸을 60개 지울 때마다 하나 찹니다.	Spread two fingers on the board (or tap Split) to open a rift at once. For eight pieces, half lines clear by themselves. You earn one fingertip for every 60 cells cleared.
+갈라서 반 줄 지우기	Split, then clear a half line
+손끝 없음	No fingertip
+새 버전 {0} 받기	Get version {0}
+손끝 규칙 (폰 전용)	Fingertip rules (phone only)
+문지르기 · 흔들어 털기 · 두 손가락 가르기	Rub · shake · two-finger split
+폰에서만	Only on the phone
+손끝	Fingertip
+밀기 (처음 값)	Swipe (default)
+옆으로 밀면 손가락을 따라 한 칸씩 움직입니다. 톡 치면 회전 — 화면 오른쪽은 오른쪽, 왼쪽은 왼쪽으로. 아래로 끌면 천천히, 아래로 휙 튕기면 바로 내리기, 위로 튕기면 홀드. 두 손가락으로 톡 치면 180도입니다.	Drag sideways and the piece follows your finger. Tap to rotate: right half turns right, left half turns left. Drag down for a soft drop, flick down to drop at once, flick up to hold. Tap with two fingers for 180°.
+단추	Buttons
+왼쪽에 이동 · 천천히 내리기, 오른쪽에 회전 · 바로 내리기 단추가 나옵니다. 누르고 있으면 저절로 이어서 움직입니다. 설정에서 좌우를 바꿀 수 있습니다.	Move and soft drop on the left, rotate and hard drop on the right. Hold a button to keep moving. You can swap the sides in Settings.
+짚어 놓기	Touch and drop
+판을 짚으면 조각이 그 열로 바로 오고, 짚은 채 옮기다가 손을 떼면 떨어집니다. 판 밖에서 떼면 취소. 짚은 채 다른 손가락으로 톡 치거나 아래 단추로 돌립니다.	Touch the board and the piece jumps to that column. Slide to aim, lift to drop, or lift outside the board to cancel. Rotate with a second finger tap or the buttons below.
+능력과 홀드	Skills and hold
+홀드 칸 · 기운 단추는 바로 누르면 됩니다. 폰을 왼쪽이나 오른쪽으로 휙 기울이면 물결 기운(기울이기)을 그쪽으로 씁니다. 설정에서 끌 수 있습니다.	Tap the hold box and the charge buttons directly. Flick the phone to the left or right to use Tilt in that direction. You can turn this off in Settings.
+키보드 · 게임패드	Keyboard · gamepad
+블루투스 키보드와 게임패드도 됩니다. 십자키 이동, A · B 회전, X 바로 내리기, LB 홀드, Y 홀드 칸, LT · RT 물결 · 나뭇결, 시작 단추 일시정지.	Bluetooth keyboards and gamepads work too: D-pad to move, A and B to rotate, X to drop, LB to hold, Y to switch slots, LT and RT for Wave and Wood, Start to pause.
+손끝이란	What fingertip is
+폰에서만 쓰는 힘입니다. 칸을 60개 지울 때마다 하나 차고 셋까지 모입니다. 아래 셋 가운데 무엇이든 한 번에 하나를 씁니다. 기록은 손끝이 없는 판과 따로 남습니다.	A power you only have on the phone. You earn one for every 60 cells cleared and can keep three. Each of the moves below costs one. Records are kept apart from games without it.
+문지르기	Rub
+쌓인 칸을 꾹 누르고 있다가 진동이 오면 옆 칸으로 끄세요. 지나간 칸이 처음 칸의 결로 물듭니다. 한 번에 다섯 칸까지, 그동안 조각은 최대 2초 멈춥니다. 끊어진 결을 이어 덩이를 만들 때 쓰세요. 아무 칸도 물들이지 않으면 손끝을 쓰지 않습니다.	Press and hold a stacked cell until it buzzes, then drag to its neighbours. They take on the first cell's grain, up to five per rub, and the piece waits for up to two seconds. Use it to join broken grain into a bond. It's free if you don't change any cell.
+흔들어 털기	Shake
+폰을 짧게 흔들거나 '털기'를 누르면 위쪽 여섯 줄의 칸이 빈칸으로 내려앉습니다. 찬 줄은 다음 조각을 놓을 때 지워집니다.	Give the phone a short shake or tap Shake, and the cells in the top six rows drop into the gaps below. Rows that fill up clear when you place the next piece.
+두 손가락으로 가르기	Two-finger split
+두 손가락을 벌리거나 '가르기'를 누르면 판이 바로 둘로 갈라져 여덟 조각 동안 반 줄씩 지워집니다. 반 줄이 많이 차 있을 때 쓰세요.	Spread two fingers or tap Split to open a rift at once. Half lines clear by themselves for eight pieces. Best when many half lines are already full.
+조작 방식	Control style
+밀기	Swipe
+밀기 감도	Swipe sensitivity
+왼손잡이 (단추 좌우 바꾸기)	Left-handed (swap button sides)
+움직임 조작	Motion controls
+흔들어 털기 · 휙 기울여 기울이기	Shake to shake · flick to tilt
+진동	Vibration
+결마다 다른 느낌으로 울림	A different feel for each grain
+새 버전 받기	Get the new version
+어떻게 움직일까요?	How do you want to play?
+StackNow 는 결을 잇는 게임입니다. 같은 결을 열두 칸 이어 덩이를 만들고, 줄로 그 덩이를 건드려 녹이세요.	StackNow is about joining grain. Connect twelve cells of one grain into a bond, then clear a line through it to melt it.
+폰에서는 손끝 힘으로 칸을 문질러 결을 바꾸고, 흔들어 털고, 두 손가락으로 판을 가를 수 있습니다. 배우기에서 하나씩 해 볼 수 있어요.	On the phone you can also rub cells to change their grain, shake them loose, and split the board with two fingers. Try each one in Learn.
+취소	Cancel
+준비됨	Ready
+털기	Shake
+가르기	Split
+털기!	Shaken loose!
+손끝 +1	Fingertip +1
+손으로 갈랐습니다!	Split by hand!
+조각 고르기	Pick a piece
+확인하지 못했습니다	Couldn't check
