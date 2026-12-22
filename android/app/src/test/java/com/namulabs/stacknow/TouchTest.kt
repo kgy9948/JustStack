@@ -59,6 +59,10 @@ class TouchTest {
         Opt.control = 1; app.applyOptions(); val b = play(); val m = b.s.me; run(50); shot("play-buttons"); @Suppress("UNCHECKED_CAST") val bs = PlayScreen::class.java.getDeclaredField("btns").apply { isAccessible = true }.get(b) as List<Btn>; fun at(id: String) = bs.first { it.id == id }.let { it.x + it.w / 2 to it.y + it.h / 2 }
         val x = m.x; val (rx, ry) = at("right"); ev(0, rx, ry); run(400); ev(1, rx, ry); assertTrue("누르고 있으면 이어 움직임 ${m.x - x}", m.x - x >= 4); val (cx, cy) = at("cw"); tap(cx, cy); assertEquals(1, m.r); val (hx, hy) = at("hard"); tap(hx, hy); assertEquals(1, m.pieces)
     }
+    @Test fun recreateKeepsGame() {
+        val c = Robolectric.buildActivity(MainActivity::class.java).create().start().resume(); val a = ((c.get().findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0) as GameView).app; a.g.size(1080, 2340, 2.75f); val p = PlayScreen(a, Opt.mode(Mode.Endless)) { HomeScreen(a) }; a.go(p); assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED, c.get().requestedOrientation)
+        c.recreate(); val b = ((c.get().findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0) as GameView).app; assertSame(a, b); assertSame(p, b.cur); assertSame(c.get(), b.act); assertEquals("다시 만들어지면 일시정지", PlayScreen.St.Pause, p.st); b.go(HomeScreen(b)); assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, c.get().requestedOrientation)
+    }
     /** 화면 크기 · 방향 · 조작 방식 · 모드마다 단추가 화면 안에 있고 서로 겹치지 않는지 */
     @Test fun layoutsDoNotOverlap() {
         val bad = LinkedHashSet<String>()

@@ -27,14 +27,18 @@ class Haptic(c: Context) {
         val pre = Build.VERSION.SDK_INT >= 29; mapOf(Hap.Tick to if (pre) VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK) else one(8, 50), Hap.Click to if (pre) VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK) else one(14, 100), Hap.Thud to one(18, 130), Hap.Heavy to if (pre) VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK) else one(30, 220), Hap.Deny to wave(longArrayOf(0, 18, 40, 18), intArrayOf(0, 90, 0, 90)),
             Hap.Wave to wave(longArrayOf(0, 25, 25, 30, 25, 25), intArrayOf(0, 40, 90, 140, 80, 30)), Hap.Wood to wave(longArrayOf(0, 10, 30, 10, 30, 12), intArrayOf(0, 130, 0, 110, 0, 150)), Hap.Stone to one(48, 230))
     }
-    fun play(h: Hap) { if (has && Opt.haptic) runCatching { v!!.vibrate(fx[h]!!) } }
+    // 시스템 응답을 기다리느라 화면이 밀리지 않게 따로. 앞의 것이 밀려 있으면 버림
+    private val th by lazy { Handler(HandlerThread("haptic").apply { start() }.looper) }; @Volatile private var busy = false
+    fun play(h: Hap) { if (!has || !Opt.haptic || busy) return; busy = true; th.post { runCatching { v!!.vibrate(fx[h]!!) }; busy = false } }
 }
 
-class App(val act: MainActivity, val redraw: () -> Unit) {
-    val g = Gfx(); val ui = Ui(g); val tiles = Tiles(); val sfx = Sfx(); val haptic = Haptic(act); var skin = Opt.skin(act); lateinit var cur: Screen; private var fade = 1f; var pad = false
-    val times = FloatArray(4096); val work = FloatArray(4096); var frames = 0
+/** 창이 다시 만들어져도(글꼴 · 색 테마가 바뀔 때 등) 하던 판을 잃지 않게 액티비티와 따로 둠 */
+class App(var act: MainActivity) {
+    var redraw: () -> Unit = {}
+    val g = Gfx(); val ui = Ui(g); val tiles = Tiles(); val sfx = Sfx(); val haptic = Haptic(act.applicationContext); var skin = Opt.skin(act); lateinit var cur: Screen; private var fade = 1f; var pad = false
+    val times = FloatArray(4096); val work = FloatArray(4096); val cpu = FloatArray(4096); var frames = 0
     init { ui.k = skin; ui.onClick = { sfx.play(Snd.Click); haptic.play(Hap.Click) } }
-    fun go(s: Screen) { if (this::cur.isInitialized) cur.leave(); cur = s; fade = 1f; ui.leave(); redraw() }
+    fun go(s: Screen) { if (this::cur.isInitialized) cur.leave(); cur = s; fade = 1f; ui.leave(); act.lock(s is PlayScreen); redraw() }
     fun watch(file: String, from: () -> Screen) { runCatching { go(PlayScreen(this, Store.open(file), from)) }.onFailure { sfx.play(Snd.Deny) } }
     fun applyOptions() { Opt.save(); I18n.init(act, Opt.lang); skin = Opt.skin(act); ui.k = skin; sfx.sfx = Opt.sfx / 100f; sfx.music = Opt.music / 100f; act.bars(); act.sensors(); redraw() }
     fun open(url: String) { runCatching { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
@@ -48,9 +52,9 @@ class App(val act: MainActivity, val redraw: () -> Unit) {
     }
 }
 
-class GameView(private val act: MainActivity) : View(act) {
-    val app = App(act) { postInvalidateOnAnimation() }; private var last = 0L; private var playTouch = false
-    init { isFocusable = true; isFocusableInTouchMode = true; keepScreenOn = false }
+class GameView(act: MainActivity, val app: App) : View(act) {
+    private var last = 0L; private var playTouch = false
+    init { app.redraw = { postInvalidateOnAnimation() }; isFocusable = true; isFocusableInTouchMode = true; keepScreenOn = false }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { app.g.size(w, h, resources.displayMetrics.density); insets(rootWindowInsets) }
     fun insets(i: WindowInsets?) {
         if (i == null || app.g.w == 0f) return; val s = app.g.s; var l = 0; var t = 0; var r = 0; var b = 0
@@ -59,8 +63,8 @@ class GameView(private val act: MainActivity) : View(act) {
     }
     override fun onApplyWindowInsets(i: WindowInsets): WindowInsets { insets(i); return i }
     override fun onDraw(c: Canvas) {
-        val now = System.nanoTime(); val dt = if (last == 0L) .016f else (now - last) / 1e9f; last = now; val more = app.paint(c, min(dt, .25f)); keepScreenOn = app.cur is PlayScreen
-        app.times[app.frames and 4095] = dt * 1000; app.work[app.frames and 4095] = (System.nanoTime() - now) / 1e6f; app.frames++; if (more) postInvalidateOnAnimation() else last = 0
+        val now = System.nanoTime(); val c0 = Debug.threadCpuTimeNanos(); val dt = if (last == 0L) .016f else (now - last) / 1e9f; last = now; val more = app.paint(c, min(dt, .25f)); keepScreenOn = app.cur is PlayScreen
+        app.times[app.frames and 4095] = dt * 1000; app.work[app.frames and 4095] = (System.nanoTime() - now) / 1e6f; app.cpu[app.frames and 4095] = (Debug.threadCpuTimeNanos() - c0) / 1e6f; app.frames++; if (more) postInvalidateOnAnimation() else last = 0
     }
     override fun onTouchEvent(e: MotionEvent): Boolean {
         app.pad = false; if (e.actionMasked == MotionEvent.ACTION_DOWN) { requestUnbufferedDispatch(e); playTouch = false }; if (app.cur.touch(e)) { if (e.actionMasked == MotionEvent.ACTION_DOWN) playTouch = true; postInvalidateOnAnimation(); return true }; if (playTouch) return true
@@ -79,13 +83,16 @@ class GameView(private val act: MainActivity) : View(act) {
 class MainActivity : Activity(), SensorEventListener {
     private lateinit var view: GameView; private var sm: SensorManager? = null; private var on = false; private var resumed = false
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); Opt.load(this); I18n.init(this, Opt.lang); Store.load(this); sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager; view = GameView(this); setContentView(view); val a = view.app; a.sfx.sfx = Opt.sfx / 100f; a.sfx.music = Opt.music / 100f
+        super.onCreate(b); Opt.load(this); I18n.init(this, Opt.lang); Store.load(this); sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager; @Suppress("DEPRECATION") val old = lastNonConfigurationInstance as? App; val a = old?.also { it.act = this; it.skin = Opt.skin(this); it.ui.k = it.skin } ?: App(this); view = GameView(this, a); setContentView(view); a.sfx.sfx = Opt.sfx / 100f; a.sfx.music = Opt.music / 100f
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }; if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         // 화면이 낼 수 있는 가장 높은 주사율로
         @Suppress("DEPRECATION") val d = windowManager.defaultDisplay; val cm = d.mode; d.supportedModes.filter { it.physicalWidth == cm.physicalWidth && it.physicalHeight == cm.physicalHeight }.maxByOrNull { it.refreshRate }?.let { m -> window.attributes = window.attributes.apply { preferredDisplayModeId = m.modeId } }
-        a.go(start(a)); bars(); Update.check(false) { view.postInvalidate() }; if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
+        if (old == null) a.go(start(a)) else lock(a.cur is PlayScreen); bars(); Update.check(false) { view.postInvalidate() }; if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
     }
     private fun start(a: App): Screen { if (BuildConfig.DEBUG) Dev.start(this, a)?.let { return it }; return if (Opt.ready) HomeScreen(a) else FirstRun(a) }
+    @Deprecated("") override fun onRetainNonConfigurationInstance(): Any = view.app
+    /** 플레이 중에는 방향을 고정 (흔들거나 기울일 때 화면이 돌지 않게) */
+    fun lock(on: Boolean) { requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     private fun back() { if (!view.app.cur.back()) finish() else view.invalidate() }
     @Deprecated("") override fun onBackPressed() = back()
     fun bars() {

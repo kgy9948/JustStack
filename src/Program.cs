@@ -15,7 +15,7 @@ namespace StackNow
         [STAThread]
         static int Main(string[] args)
         {
-            Kit.Meta = new AppMeta { Name = "StackNow", Repo = "kgy9948/StackNow", Brand = Color.FromArgb(0x2F, 0x9E, 0x82), DescKo = "결을 이어 녹이는 낙하 블록 퍼즐", DescEn = "A falling-block puzzle about joining grains", NeedsAdmin = false, ExtraThemes = false, Cli = false };
+            Kit.Meta = new AppMeta { Name = "StackNow", Repo = "kgy9948/StackNow", Brand = Color.FromArgb(0x2F, 0x9E, 0x82), DescKo = "결을 이어 녹이는 낙하 블록 퍼즐", DescEn = "A falling-block puzzle about joining grains", NeedsAdmin = false, ExtraThemes = false, Cli = false, UpdateKo = "기록 · 다시 보기 · 설정은 그대로 남습니다. 하던 판은 저장되지 않으니 끝낸 뒤에 업데이트하세요.", UpdateEn = "Your records, replays and settings stay as they are. A game in progress is not saved, so finish it before updating." };
             if (Updater.HandleApplyUpdate(args)) return 0;
             if (args.Length > 0 && args[0] == "--unregister") return 0;
             if (args.Length > 1 && args[0] == "--shot") { Dev.Shot(args); return 0; }

@@ -54,6 +54,9 @@ namespace StackNow
             if (Kit.GetBool("full", false)) SetFull(true); Frame(); Application.Idle += Idle;
             Updater.StateChanged += () => { }; if (Kit.GetBool("setup.done", false)) System.Threading.Tasks.Task.Run(() => Updater.CheckAsync(false));
         }
+        sealed class UpdateHost : KitForm { public override string UpdateBlock => I?.Cur is PlayScreen p && !p.Ended && !p.Replaying ? "판이 진행 중입니다. 끝내거나 그만둔 뒤에 업데이트할 수 있습니다." : null; }
+        /// <summary>업데이트 창 (NowKit 공용): 확인 → 달라진 점 → 받기 → 설치 → 다시 열기</summary>
+        public void OpenUpdate() { BeginInvoke((Action)(() => { using (var h = new UpdateHost()) using (var f = new UpdateForm(h, null)) f.ShowDialog(this); })); }
         public void Go(Screen s) { Cur?.Leave(); Cur = s; U.ResetFocus(); _fade = 1; s.Enter(); }
 
         public void SetFull(bool on)
@@ -165,7 +168,7 @@ namespace StackNow
         {
             base.OnFormClosing(e); Application.Idle -= Idle; Cur?.Leave();
             if (!_full && WindowState != FormWindowState.Minimized) { Kit.Set("win.max", WindowState == FormWindowState.Maximized); if (WindowState == FormWindowState.Normal) { Kit.Set("win.w", ClientSize.Width); Kit.Set("win.h", ClientSize.Height); } }
-            Audio.Dispose(); if (Updater.Pending != null && Updater.AutoInstall) Updater.ApplyPending(false);
+            Audio.Dispose(); if (e.CloseReason != CloseReason.ApplicationExitCall && Updater.Pending != null && Updater.AutoInstall) Updater.ApplyPending(false);   // 업데이트 창에서 이미 시작했으면 다시 하지 않음
         }
     }
 }

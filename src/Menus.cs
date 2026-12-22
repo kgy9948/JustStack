@@ -49,7 +49,7 @@ namespace StackNow
                 if (hit) A.Go(m == Mode.Puzzle ? (Screen)new PuzzleScreen() : new ModeScreen(m));
             }
             y += 5 * (ch + 10) + 8; string[] b = { "배우기", "기록 · 다시 보기", "도움말", "설정" }; float bw = (pw - 30) / 4; for (int i = 0; i < 4; i++) if (U.Button("b" + i, px + i * (bw + 10), y, bw, 44, b[i], i == 0 && Store.DoneCount("lesson") == 0 ? 1 : 0, 14)) A.Go(i == 0 ? new LessonScreen() : i == 1 ? new RecordScreen() : i == 2 ? new HelpScreen() : (Screen)new SettingsScreen());
-            y += 66; var up = Updater.Pending; if (up != null) { if (U.Button("up", px, y, 300, 34, I18n.F("새 버전 {0} 설치하고 다시 열기", up.VerText), 1, 13)) { if (Updater.ApplyPending(true)) A.Close(); } } else G.Text("NAMU.LABS · StackNow " + Kit.Version, px, y + 10, 12, K.Sub); if (U.Button("exit", px + pw - 90, y - 4, 90, 32, "끝내기", 2, 13)) A.Close();
+            y += 66; var up = Updater.Pending; if (up != null) { if (U.Button("up", px, y, 300, 34, I18n.F("새 버전 {0} 업데이트", up.VerText), 1, 13)) A.OpenUpdate(); } else G.Text("NAMU.LABS · StackNow " + Kit.Version, px, y + 10, 12, K.Sub); if (U.Button("exit", px + pw - 90, y - 4, 90, 32, "끝내기", 2, 13)) A.Close();
         }
         public static void Logo(float x, float y, float s)
         {
@@ -140,7 +140,7 @@ namespace StackNow
                 string[] n = { "플레이한 판", "플레이 시간", "놓은 조각", "지운 줄", "녹인 칸", "울림", "쓴 능력", "끼움", "말끔히 비움", "가장 길게 이어 지우기", "가장 긴 울림", "컴퓨터에게 이김", "푼 퍼즐", "마친 배우기" }; var tt = TimeSpan.FromSeconds(Store.Total("ticks") / 240); string N(string k) => Store.Total(k).ToString("#,0.#");
                 string[] v = { N("plays"), I18n.F("{0}시간 {1}분", (int)tt.TotalHours, tt.Minutes), N("pieces"), N("lines"), N("melted"), N("echoes"), N("skills"), N("tucks"), N("cleans"), N("streak"), N("echo"), N("wins"), Store.DoneCount("puzzle") + " / " + PuzzleList.All.Length, Store.DoneCount("lesson") + " / " + Lesson.All.Length };
                 int cols = 4; float cw = (w - (cols - 1) * 12) / cols; for (int i = 0; i < n.Length; i++) { float x = 56 + i % cols * (cw + 12), y = y0 + 8 + i / cols * 96; G.Round(x, y, cw, 84, 12, K.Panel); G.TextFit(T(n[i]), x + 16, y + 24, 12.5f, cw - 28, K.Sub, Al.Left, 600); G.TextFit(v[i], x + 16, y + 54, 25, cw - 28, K.Text, Al.Left, 800); }
-                if (U.Button("wipe", 56, H - 66, 260, 40, _ask ? "정말 지웁니다 (되돌릴 수 없음)" : "기록 · 다시 보기 모두 지우기", _ask ? 1 : 0, 13)) { if (_ask) { Store.Wipe(); _list = null; _ask = false; } else _ask = true; } if (_ask && U.Button("keep", 328, H - 66, 100, 40, "그만두기", 0, 13)) _ask = false;
+                if (U.Button("wipe", 56, H - 66, 260, 40, _ask ? "정말 지웁니다 (되돌릴 수 없음)" : "기록 · 다시 보기 모두 지우기", _ask ? 1 : 0, 13)) { if (_ask) { Store.Wipe(); _list = null; _ask = false; } else _ask = true; } if (_ask && U.Button("keep", 328, H - 66, 100, 40, "취소", 0, 13)) _ask = false;
             }
         }
         static string Label(string k, Mode m) { string num = new string(k.SkipWhile(char.IsLetter).TakeWhile(char.IsDigit).ToArray()); string s = T(m == Mode.Four ? "네 칸 도전" : PlayScreen.ModeName(new Config { Mode = m })); return m == Mode.Sprint ? s + " · " + I18n.F("{0}줄", num) : m == Mode.Timed ? s + " · " + I18n.F("{0}초", num) : m == Mode.Versus ? s + " · " + I18n.F("컴퓨터 {0}단계", num) : s; }
@@ -182,7 +182,7 @@ namespace StackNow
 
     public sealed class SettingsScreen : Screen
     {
-        static int _tab, _bind = -1, _slot; int _open; static string _upd; static bool _keyReset; public SettingsScreen(int tab = 0) { _open = tab; }
+        static int _tab, _bind = -1, _slot; int _open; static bool _keyReset; public SettingsScreen(int tab = 0) { _open = tab; }
         public override void Enter() { _tab = _open; _bind = -1; }
         public override void Draw(float dt) { Title("설정"); Panel(this, 56, 88, Math.Min(820, W - 112), H - 110); }
         public override bool RawKey(Keys k) => Capture(k); public override bool PadDown(int bit, long now) => CapturePad(bit);
@@ -208,7 +208,7 @@ namespace StackNow
                     break;
                 case 3: Sl("sfx", "효과음", 80, 0, 100, 5, "%", null); Sl("music", "음악", 45, 0, 100, 5, "%", null); G.Para(I18n.T("효과음과 음악은 모두 StackNow 가 그 자리에서 만들어 냅니다. 음악은 정해진 곡이 아니라 다섯 음으로 스스로 이어 가는 가락이고, 판이 높아지면 촘촘해집니다."), x + 12, yy + 6, w - 30, 13, K.Sub); if (App.I.Audio.Error != null) G.Text(I18n.T("소리 장치를 찾지 못했습니다"), x + 12, yy + 90, 13, K.Bad); break;
                 case 4:
-                    { var lg = new[] { "auto", "ko", "en" }; int v = Math.Max(0, Array.IndexOf(lg, Kit.Get("lang", "auto"))); if (U.Choice("lang", x, yy, w, "언어", new[] { "자동", "한국어", "English" }, ref v, 100)) { Kit.Set("lang", lg[v]); I18n.Init(lg[v]); } yy += 50; Tg("update.auto", "새 버전 자동 확인", true, null); Tg("update.install", "끝낼 때 새 버전 설치", true, null); if (U.Button("upd", x, yy + 6, 200, 38, "지금 확인", 0, 13)) { _upd = "확인 중…"; System.Threading.Tasks.Task.Run(async () => { await Updater.CheckAsync(true); _upd = Updater.LastError ?? (Updater.Pending != null ? I18n.F("새 버전 {0} 을 받아 두었습니다", Updater.Pending.VerText) : "최신 버전입니다"); }); } G.TextFit(I18n.T(_upd ?? ("StackNow " + Kit.Version)), x + 216, yy + 25, 13, w - 220, K.Sub); yy += 56;
+                    { var lg = new[] { "auto", "ko", "en" }; int v = Math.Max(0, Array.IndexOf(lg, Kit.Get("lang", "auto"))); if (U.Choice("lang", x, yy, w, "언어", new[] { "자동", "한국어", "English" }, ref v, 100)) { Kit.Set("lang", lg[v]); I18n.Init(lg[v]); } yy += 50; Tg("update.auto", "새 버전 자동 확인", true, null); Tg("update.install", "끝낼 때 새 버전 설치", true, null); if (U.Button("upd", x, yy + 6, 200, 38, "새 버전 확인", 0, 13)) App.I.OpenUpdate(); G.TextFit(Updater.Pending != null ? I18n.F("새 버전 {0} 을 받아 두었습니다", Updater.Pending.VerText) : "StackNow " + Kit.Version, x + 216, yy + 25, 13, w - 220, K.Sub); yy += 56;
                         if (U.Button("bug", x, yy, 200, 38, "버그 리포트", 0, 13)) App.I.BeginInvoke((Action)(() => Support.BugReport(App.I))); if (U.Button("web", x + 212, yy, 200, 38, "웹사이트", 0, 13)) Kit.Open("https://kgy9948.github.io/StackNow/"); if (U.Button("folder", x + 424, yy, 200, 38, "기록 폴더 열기", 0, 13)) Kit.Open(Kit.DataDir); yy += 50; if (U.Button("first", x, yy, 200, 38, "처음 설정 다시", 0, 13) && s is SettingsScreen) App.I.Go(new FirstRun()); }
                     break;
             }

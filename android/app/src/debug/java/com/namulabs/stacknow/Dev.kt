@@ -12,7 +12,7 @@ object Dev {
             else -> null }
     }
     private fun report(a: App, sec: Long) {
-        val n = minOf(a.frames, 4096); val t = a.times.take(n).sorted(); val w = a.work.take(n).sorted(); fun p(x: List<Float>, q: Double) = x[(x.size * q).toInt().coerceAtMost(x.size - 1)]
-        android.util.Log.i("SNBENCH", "frames $n fps ${n / sec} | interval median ${p(t, .5)} p99 ${p(t, .99)} max ${t.last()} | draw median ${p(w, .5)} p99 ${p(w, .99)} max ${w.last()} | java heap ${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576} MB pss ${android.os.Debug.getPss() / 1024} MB")
+        val n = minOf(a.frames, 4096); val t = a.times.take(n).sorted(); val w = a.work.take(n).sorted(); val c = a.cpu.take(n).sorted(); fun p(x: List<Float>, q: Double) = x[(x.size * q).toInt().coerceAtMost(x.size - 1)]
+        android.util.Log.i("SNBENCH", "frames $n fps ${n / sec} | interval median ${p(t, .5)} p99 ${p(t, .99)} max ${t.last()} | draw median ${p(w, .5)} p99 ${p(w, .99)} max ${w.last()} | cpu median ${p(c, .5)} p99 ${p(c, .99)} max ${c.last()} | java heap ${(Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1048576} MB pss ${android.os.Debug.getPss() / 1024} MB")
     }
 }
