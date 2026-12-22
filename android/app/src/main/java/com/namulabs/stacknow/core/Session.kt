@@ -11,7 +11,7 @@ class Key(@JvmField val tick: Int, @JvmField val code: Int, @JvmField val arg: I
 class Session(@JvmField val cfg: Config) {
     val start = cfg.copy(); var remote = false; var onInput: ((Key) -> Unit)? = null
     private fun rec(code: Int, arg: Int = 0) { val k = Key(me.tick, code, arg and 0xffff); if (recording) log.add(k); onInput?.invoke(k) }
-    fun garbage(n: Int) { if (ended || n <= 0) return; rec(0x24, n); me.incoming.add(n) }
+    fun garbage(n: Int) { if (ended || n <= 0) return; val k = minOf(n, 40); rec(0x24, k); me.incoming.add(k) }
     fun extra(code: Int, arg: Int) { if (code == 0x24) { garbage(arg); return }; if (ended) return; rec(code, arg); when (code) { 0x25 -> cfg.das100 = arg; 0x26 -> cfg.move100 = arg; 0x27 -> cfg.soft100 = arg; else -> me.giveUp() } }
     fun giveUp() = extra(0x28, 0)
     fun tune(das: Int, move: Int, soft: Int) { if (cfg.das100 != das) extra(0x25, das); if (cfg.move100 != move) extra(0x26, move); if (cfg.soft100 != soft) extra(0x27, soft) }

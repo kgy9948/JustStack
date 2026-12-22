@@ -39,8 +39,10 @@ namespace StackNow
         public void ApplySkin()
         {
             string t = Kit.Get("theme", "auto"); Skin = (t == "auto" ? Kit.SystemDark : t == "dark") ? Skin.DarkSkin : Skin.LightSkin; Kit.ApplyTheme();
+            if (IsHandleCreated) ImmAssociateContext(Handle, IntPtr.Zero);   // 한글 입력 상태여도 글자 키가 입력기로 가지 않고 바로 옴
             int dark = Skin.Dark ? 1 : 0; if (IsHandleCreated) DwmSetWindowAttribute(Handle, 20, ref dark, 4);
         }
+        [DllImport("imm32.dll")] static extern IntPtr ImmAssociateContext(IntPtr h, IntPtr c);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
         public void ApplySound() { Audio.Sfx = Opt.Sfx; Audio.Music = Opt.Music; }
 
@@ -48,7 +50,7 @@ namespace StackNow
         public void Init()
         {
             try { uint ix = 0; AvSetMmThreadCharacteristicsW("Games", ref ix); } catch { }   // 다른 프로그램이 바빠도 화면 · 입력이 밀리지 않게
-            Input.Load(); Opt.Cache(); G = new Gfx(Handle, ClientSize.Width, ClientSize.Height); _vb = new Vblank(Handle); U.G = G; U.Sound = s => Audio.Play(s); ApplySkin(); ApplySound(); _last = Now;
+            Opt.Migrate(); Input.Load(); Opt.Cache(); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; G = new Gfx(Handle, ClientSize.Width, ClientSize.Height); _vb = new Vblank(Handle); U.G = G; U.Sound = s => Audio.Play(s); ApplySkin(); ApplySound(); _last = Now;
         }
         protected override void OnLoad(EventArgs e)
         {
@@ -152,12 +154,14 @@ namespace StackNow
                         var k = Input.Decode(m.WParam, m.LParam); bool rep = (m.LParam.ToInt64() >> 30 & 1) != 0; bool alt = m.Msg == 0x104 && (m.LParam.ToInt64() >> 29 & 1) != 0; if (alt && k == Keys.F4) break;
                         Input.PadLast = false; if (!rep && (k == Keys.F11 || (alt && k == Keys.Return))) { SetFull(!_full); return; }
                         if (!rep && k == Keys.F3) { Kit.Set("fps", !Opt.Fps); return; }
+                        if (U.TextId != null) { if (k == Keys.Escape) U.TextId = null; else if (k == Keys.V && (ModifierKeys & Keys.Control) != 0) try { foreach (char ch in Clipboard.GetText().Trim()) if (ch >= ' ') U.Chars += ch; } catch (ExternalException) { } return; }
                         if (Cur == null || (!rep && Cur.RawKey(k)) || (rep && Cur.KeyDown(Keys.None, 0))) return; if (!rep && Cur.KeyDown(k, Now)) return;
                         switch (k) { case Keys.Left: U.NavX = -1; U.KeyMode = true; break; case Keys.Right: U.NavX = 1; U.KeyMode = true; break; case Keys.Up: U.NavY = -1; U.KeyMode = true; break; case Keys.Down: U.NavY = 1; U.KeyMode = true; break; case Keys.Return: case Keys.Space: if (!rep) { if (!U.KeyMode) U.KeyMode = true; U.Accept = true; } break; case Keys.Escape: case Keys.Back: if (!rep) U.Cancel = true; break; case Keys.Tab: U.NavY = 1; U.KeyMode = true; break; }
                         return;
                     }
                 case 0x101: case 0x105: _dirty = true; Cur?.KeyUp(Input.Decode(m.WParam, m.LParam), Now); if (m.Msg == 0x105) return; break;
-                case 0x102: case 0x106: return;                                               // 글자 (삑 소리 막기)
+                case 0x102: if (U.TextId != null && ((int)m.WParam >= 32 || (int)m.WParam == 8 || (int)m.WParam == 13)) { U.Chars += (char)(int)m.WParam; _dirty = true; } return;
+                case 0x106: return;                                               // 글자 (삑 소리 막기)
                 case 0x112: if (((int)m.WParam & 0xFFF0) == 0xF100) return; break;            // Alt 로 창 메뉴 열지 않기
                 case 0x14: m.Result = (IntPtr)1; return;
                 case 0x0F: if (G != null) { ValidateRect(Handle, IntPtr.Zero); if (_sizing) Frame(); return; } break;

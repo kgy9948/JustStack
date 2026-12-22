@@ -42,7 +42,7 @@ namespace StackNow
             if (i.Y < v.Item1 + 6) o -= v.Item1 + 6 - i.Y; else if (i.Y + i.H > v.Item1 + v.Item2 - 6) o += i.Y + i.H - v.Item1 - v.Item2 + 6; _scroll[i.Scroll] = Math.Max(0, o);
         }
         readonly Dictionary<string, Tuple<float, float>> _view = new Dictionary<string, Tuple<float, float>>();
-        public void ResetFocus(string id = null) { Focus = id; _active = null; }
+        public void ResetFocus(string id = null) { TextId = null; Chars = ""; Focus = id; _active = null; }
 
         bool Reg(string id, float x, float y, float w, float h, out bool hot, out bool foc)
         {
@@ -109,6 +109,32 @@ namespace StackNow
             G.Round(sx, cy - 3, sw, 6, 3, K.Edge); G.Round(sx, cy - 3, Math.Max(6, sw * k), 6, 3, K.Accent); G.Dot(sx + sw * k, cy, 9, K.Accent); G.Dot(sx + sw * k, cy, 4, K.Panel); G.TextFit(val, x + w - 10, cy, 13, 60, K.Text, Al.Right, 600);
             if (foc) FocusRing(x, y, w, h, 9); return v != old;
         }
+        /// <summary>속도 고르기: 끌면 크게, 양옆 단추 · 휠 · ← → 로 한 눈금씩. max 를 넘기면 0(즉시)</summary>
+        public bool Speed(string id, float x, float y, float w, string text, string sub, string unit, ref double v, double min, double max, double step, bool instant)
+        {
+            float h = 54, bw = 30, sw = Math.Min(230, w * 0.36f), vx = x + w - 96, sx = vx - 14 - bw - 10 - sw; Reg(id, x, y, w, h, out bool hot, out bool foc); float a = Anim(id, hot || foc); double old = v; G.Round(x, y, w, h, 9, Gfx.A(K.Panel2, a * 0.45f)); Label(x, y, sx - bw - 22 - x, h, text, sub);
+            double top = max + (instant ? (max - min) * 0.04 : 0), cur = v <= 0 && instant ? top : v; float cy = y + h / 2; bool over = hot && Mx >= sx - 10 && Mx <= sx + sw + 10; if (Pressed && over) _drag = id; if (!Down) _drag = null;
+            if (_active == id && Down && _drag == id) cur = min + (top - min) * Math.Max(0, Math.Min(1, (Mx - sx) / sw)); double d = 0;
+            if (foc && NavX != 0) { d = NavX; _ate = true; } if (hot && Wheel != 0 && Mx > sx - bw - 20) { d = Math.Sign(Wheel); Wheel = 0; }
+            for (int i = 0; i < 2; i++)
+            {
+                float bx = i == 0 ? sx - 10 - bw : sx + sw + 10; bool ov = hot && Mx >= bx && Mx < bx + bw && My >= cy - 15 && My < cy + 15; G.Round(bx, cy - 15, bw, 30, 8, ov ? Gfx.Mix(K.Panel2, K.Accent, 0.3f) : K.Panel2); G.Text(i == 0 ? "−" : "+", bx + bw / 2, cy - 1, 17, K.Text, Al.Center, 700);
+                if (ov && Pressed) { d = i * 2 - 1; _rep = 0.35f; } else if (ov && Down && _active == id && _drag == null) { _rep -= Dt; if (_rep <= 0) { d = i * 2 - 1; _rep = 0.035f; } }
+            }
+            if (d != 0) cur = cur > max ? (d < 0 ? max : top) : cur + d * step; if (cur > max) v = instant && cur > max + (top - max) * 0.3 ? 0 : max; else v = Math.Max(min, Math.Min(max, Math.Round(cur / step) * step)); v = Math.Round(v, 2);
+            float k = (float)(((v <= 0 && instant ? top : v) - min) / (top - min)); G.Round(sx, cy - 3, sw, 6, 3, K.Edge); G.Round(sx, cy - 3, Math.Max(6, sw * k), 6, 3, K.Accent); G.Dot(sx + sw * k, cy, 9, K.Accent); G.Dot(sx + sw * k, cy, 4, K.Panel);
+            G.TextFit(v <= 0 && instant ? T("즉시") : v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " " + T(unit), x + w - 8, cy, 13.5f, 82, K.Text, Al.Right, 700); if (foc) FocusRing(x, y, w, h, 9); return v != old;
+        }
+        string _drag; float _rep;
+        /// <summary>한 줄 글 상자 (주소 · 이름)</summary>
+        public string TextId; public string Chars = "";
+        public bool TextBox(string id, float x, float y, float w, float h, ref string v, string hint, int max)
+        {
+            bool hit = Reg(id, x, y, w, h, out bool hot, out bool foc); if (hit) TextId = id; else if (Pressed && !hot && TextId == id) TextId = null; bool on = TextId == id, enter = false; G.Round(x, y, w, h, 9, K.Panel); G.Frame(x + 0.5f, y + 0.5f, w - 1, h - 1, 9, on ? K.Accent : K.Edge, on ? 2 : 1);
+            if (on) { foreach (char c in Chars) if (c == '\b') { if (v.Length > 0) v = v.Substring(0, v.Length - 1); } else if (c == '\r') { enter = true; TextId = null; } else if (!char.IsControl(c) && v.Length < max) v += c; Chars = ""; }
+            _blink += Dt; G.TextFit(v.Length > 0 ? v + (on && _blink % 1 < 0.5f ? "|" : "") : on ? "|" : T(hint), x + 14, y + h / 2, 15, w - 24, v.Length > 0 || on ? K.Text : K.Sub); if (foc && !on) FocusRing(x, y, w, h, 9); return enter;
+        }
+        float _blink;
         public bool Tabs(string id, float x, float y, float w, string[] tabs, ref int v)
         {
             int old = v; float ow = w / tabs.Length;

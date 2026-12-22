@@ -63,6 +63,19 @@ class TouchTest {
         val c = Robolectric.buildActivity(MainActivity::class.java).create().start().resume(); val a = ((c.get().findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0) as GameView).app; a.g.size(1080, 2340, 2.75f); val p = PlayScreen(a, Opt.mode(Mode.Endless)) { HomeScreen(a) }; a.go(p); assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED, c.get().requestedOrientation)
         c.recreate(); val b = ((c.get().findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0) as GameView).app; assertSame(a, b); assertSame(p, b.cur); assertSame(c.get(), b.act); assertEquals("다시 만들어지면 일시정지", PlayScreen.St.Pause, p.st); b.go(HomeScreen(b)); assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, c.get().requestedOrientation)
     }
+    /** 속도 단추: 누를 때마다 0.1, 끝까지 끌면 즉시 */
+    @Test fun speedSlider() {
+        open { Opt.control = 1; Opt.mv = 40f }; val g = app.g; val u = app.ui; var v = 40f; fun frame() { app.g.c = cv; cv.save(); cv.scale(g.s, g.s); u.dt = .016f; u.begin(); v = u.speed("t", 20f, 100f, 340f, "이동", "설명", "칸/초", v, 5f, 150f, true); u.end(); cv.restore() }
+        frame(); u.touchDown(342f, 162f); frame(); u.touchUp(342f, 162f); frame(); assertEquals(40.1f, v, .001f); u.touchDown(38f, 162f); frame(); u.touchUp(38f, 162f); frame(); u.touchDown(38f, 162f); frame(); u.touchUp(38f, 162f); frame(); assertEquals(39.9f, v, .001f)
+        u.touchDown(200f, 162f); frame(); u.touchMove(313f, 162f); frame(); u.touchUp(313f, 162f); frame(); assertEquals("끝까지 = 즉시", 0f, v, 0f); u.touchDown(38f, 162f); frame(); u.touchUp(38f, 162f); frame(); assertEquals(150f, v, 0f); val c = Opt.apply { mv = 33.3f; das = 120.5f }.ready(Config()); assertEquals(3330, c.move100); assertEquals(12050, c.das100)
+    }
+    /** 폰 화면에서 네트워크 대전: 들어온 사람 쪽 끝을 엔진으로 흉내 */
+    @Test fun netScreen() {
+        open { Opt.control = 0 }; val h = NetHost("방", SetKind.Four, 0, true); var other: NetLink? = null; val th = kotlin.concurrent.thread { other = NetLink.join(java.net.InetSocketAddress("127.0.0.1", h.port), "나무") }; var i = 0; while (i++ < 500 && (h.link == null || other == null)) Thread.sleep(10); th.join()
+        val m = NetMatch(h.link!!); m.open(Config(mode = Mode.Versus, foe = 0, seed = 5, set = SetKind.Four), Opt.speeds(Config())); val o = NetMatch(other!!); val my = Config(); i = 0; while (i++ < 300 && !o.pump(my)) Thread.sleep(5); val p = PlayScreen(app, m) { HomeScreen(app) }; app.go(p); app.paint(cv, .016f); val bot = Bot(3, 1).apply { pace = 60; press = { a, d -> if (d) o.s!!.press(a) else o.s!!.release(a) } }
+        fun both(ms: Int) { repeat(ms / 16) { SystemClock.sleep(16); for (q in 0 until 4) if (!o.s!!.ended) { bot.step(o.s!!.me); o.s!!.step(); o.s!!.me.events.clear() }; o.pump(my); o.s!!.foe!!.events.clear(); other!!.flush(); app.paint(cv, .016f); Thread.sleep(1) } }
+        both(3300); assertEquals(PlayScreen.St.Run, p.st); both(4000); shot("net"); assertTrue("상대 판이 보임", p.s.foe!!.pieces > 3); p.back(); both(100); shot("net-menu"); assertEquals("멈추지 않음", PlayScreen.St.Run, p.st); p.back(); val y = app.g.h * .5f; val mid = app.g.w / 2; i = 0; while (i++ < 60 && !p.s.ended) { drag(mid, y, mid, y + 150, 60); both(48) }; assertEquals("졌음", 2, p.s.winner); assertEquals(1, o.s!!.winner); both(1500); shot("net-end"); o.link.close(); i = 0; while (i++ < 100 && !m.lost) { Thread.sleep(10); app.paint(cv, .016f) }; assertTrue(m.lost); h.close()
+    }
     /** 화면 크기 · 방향 · 조작 방식 · 모드마다 단추가 화면 안에 있고 서로 겹치지 않는지 */
     @Test fun layoutsDoNotOverlap() {
         val bad = LinkedHashSet<String>()
@@ -74,14 +87,14 @@ class TouchTest {
         assertEquals("", bad.joinToString("\n"))
     }
     /** 모든 모드를 스스로 두게 해서 끝 · 결과 · 기록 · 다시 보기까지 */
-    @Test fun modesToTheEnd1() = toTheEnd(Menu.modes.take(4))
-    @Test fun modesToTheEnd2() = toTheEnd(Menu.modes.drop(4))
-    private fun toTheEnd(ms: List<Mode>) {
-        open { Opt.control = 0 }
+    @Test fun modesToTheEnd1() = toTheEnd(Menu.modes, 0)
+    @Test fun modesToTheEnd2() { toTheEnd(listOf(Mode.Endless, Mode.Four), 1); toTheEnd(listOf(Mode.Versus, Mode.Four), 2); toTheEnd(listOf(Mode.Endless, Mode.Four, Mode.Survive), 3) }
+    private fun toTheEnd(ms: List<Mode>, fam: Int) {
+        open { Opt.control = 0; Opt.family = fam }
         for (m in ms) {
             if (m == Mode.Puzzle || m == Mode.Practice) continue; val n0 = Store.recent().size; val p = play(m); val y = app.g.h * .5f; val mid = app.g.w / 2; var k = 0; val rnd = java.util.Random(3)
-            while (!p.s.ended && k++ < 400) { if (k < 14) { val d = rnd.nextInt(180) - 90f; drag(mid, y, mid + d, y, 60) }; drag(mid, y, mid, y + 150, 60); run(40); if (k == 12) shot("mid-$m") }
-            assertTrue("$m 끝남", p.s.ended); run(1200); assertEquals(PlayScreen.St.End, p.st); if (m == Mode.Four || m == Mode.Survive) shot("end-$m"); val l = Store.recent(); assertEquals("$m 다시 보기 저장", minOf(40, n0 + 1), l.size); assertTrue("$m 다시 보기 일치", Player(l[0].second).matches())
+            while (!p.s.ended && k++ < 400) { if (k < 14) { val d = rnd.nextInt(180) - 90f; drag(mid, y, mid + d, y, 60) }; drag(mid, y, mid, y + 150, 60); run(40); if (k == 12) shot("mid-$fam$m") }
+            assertTrue("$m 끝남", p.s.ended); run(1200); assertEquals(PlayScreen.St.End, p.st); if (m == Mode.Four || m == Mode.Survive) shot("end-$fam$m"); val l = Store.recent(); assertEquals(Menu.fams[fam], l0(p)); assertEquals("$m 다시 보기 저장", minOf(40, n0 + 1), l.size); assertTrue("$m 다시 보기 일치", Player(l[0].second).matches())
         }
         app.watch(Store.recent()[0].first) { HomeScreen(app) }; run(600); shot("replay")
     }
@@ -90,14 +103,15 @@ class TouchTest {
         // 폰 배우기 셋은 풀 수 있어야 함
         fun lesson(k: Int): Game { val c = Lessons.all[k].phoneConfig(k); val g = Game(c); Lessons.all[k].apply(g); g.pips = 3; assertFalse(Lessons.all[k].goal(g)); return g }; fun drop(g: Game) { g.press(Act.Hard); g.release(Act.Hard); while (g.phase == Phase.Clearing) g.step() }
         var g = lesson(10); assertTrue(g.rubStart(3 + g.w)); for (x in 4..7) g.rubTo(x + g.w); g.rubEnd(); assertTrue(Lessons.all[10].goal(g)); g = lesson(11); g.press(Act.Shake); drop(g); assertTrue(Lessons.all[11].goal(g)); g = lesson(12); g.press(Act.Split); drop(g); assertTrue(Lessons.all[12].goal(g))
-        app.go(PlayScreen(app, Data.puzzles[20].config(20)) { PuzzleScreen(app) }); run(100); shot("puzzle"); app.go(PlayScreen(app, Opt.mode(Mode.Practice)) { HomeScreen(app) }); run(100); shot("practice")
+        app.go(PlayScreen(app, Data.puzzles[20].config(20)) { PuzzleScreen(app) }); run(100); shot("puzzle"); Opt.family = 3; app.go(PlayScreen(app, Opt.mode(Mode.Practice)) { HomeScreen(app) }); run(100); shot("practice"); PlayScreen::class.java.getDeclaredField("palOpen").apply { isAccessible = true }.set(app.cur, true); PlayScreen::class.java.getDeclaredField("sixTab").apply { isAccessible = true }.set(app.cur, 1); run(60); shot("palette")
     }
+    private fun l0(p: PlayScreen) = p.s.cfg.set
     /** 영어로 바꿨을 때 번역이 빠진 문구가 없어야 함 · 메뉴 화면 그림 */
     @Test fun menusAndEnglish() {
-        for ((lang, th) in listOf("ko" to "dark", "en" to "light")) { open(lang = lang, theme = th); val l = listOf<Pair<String, () -> Screen>>("home" to { HomeScreen(app) }, "mode" to { ModeScreen(app, Mode.Endless) }, "quad" to { ModeScreen(app, Mode.Quad) }, "puzzles" to { PuzzleScreen(app) }, "lessons" to { LessonScreen(app) }, "records" to { RecordScreen(app) }, "help" to { HelpScreen(app) }, "settings" to { SettingsScreen(app) }, "first" to { FirstRun(app) }); for ((n, s) in l) { app.go(s()); run(250); shot("$lang-$n") } 
+        for ((lang, th) in listOf("ko" to "dark", "en" to "light")) { open(lang = lang, theme = th); val l = listOf<Pair<String, () -> Screen>>("home" to { HomeScreen(app) }, "mode" to { ModeScreen(app, Mode.Endless) }, "quad" to { ModeScreen(app, Mode.Versus, SetKind.Six) }, "lobby" to { LobbyScreen(app, Config(mode = Mode.Versus, foe = 0, set = SetKind.Five)) { HomeScreen(app) } }, "puzzles" to { PuzzleScreen(app) }, "lessons" to { LessonScreen(app) }, "records" to { RecordScreen(app) }, "help" to { HelpScreen(app) }, "settings" to { SettingsScreen(app) }, "first" to { FirstRun(app) }); for ((n, s) in l) { app.go(s()); run(250); shot("$lang-$n") } 
             val f = app.cur; FirstRun::class.java.getDeclaredField("step").apply { isAccessible = true }.set(f, 1); run(200); shot("$lang-first1"); val p = play(Mode.Versus); p.auto = Bot(4, 1).apply { pace = 60 }; run(6000); shot("$lang-versus"); p.pause(); run(200); shot("$lang-pause") }
         open(2340, 1080, "ko", "dark") { Opt.control = 1 }; val p = play(); p.auto = Bot(4, 1).apply { pace = 60 }; run(5000); shot("wide-play"); app.go(HomeScreen(app)); run(200); shot("wide-home"); open(1600, 2560) { Opt.control = 1 }; app.g.size(1600, 2560, 2f); play().auto = Bot(4, 1); run(3000); shot("tablet-play")
-        val src = listOf("Screens.kt", "Play.kt", "BoardView.kt", "Store.kt").joinToString("\n") { File("src/main/java/com/namulabs/stacknow/$it").readText().lines().filter { l -> !l.trim().startsWith("//") && !l.trim().startsWith("/**") }.joinToString("\n") }; I18n.init(act, "en")
+        val src = listOf("Screens.kt", "Play.kt", "BoardView.kt", "Store.kt", "Lobby.kt").joinToString("\n") { File("src/main/java/com/namulabs/stacknow/$it").readText().lines().filter { l -> !l.trim().startsWith("//") && !l.trim().startsWith("/**") }.joinToString("\n") }; I18n.init(act, "en")
         val miss = Regex("\"([^\"\n]*[가-힣][^\"\n]*)\"").findAll(src).map { it.groupValues[1] }.filter { '$' !in it && it !in setOf("한국어") && !I18n.has(it) }.toSet(); assertEquals("", miss.joinToString("\n")); for (l in Lessons.all) for (s in listOf(l.title, l.text, l.goalText)) assertTrue(s, I18n.has(s))
     }
 }

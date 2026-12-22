@@ -11,11 +11,16 @@ namespace StackNow
 {
     public static class Opt
     {
-        public static int DasMs => (int)Kit.GetNum("das", 150); public static int ArrMs => (int)Kit.GetNum("arr", 25); public static int SoftMs => (int)Kit.GetNum("soft", 25);
+        // 속도는 소수점까지: 반복 시작 = ms, 이동 · 천천히 내리기 = 1초에 몇 칸 (0 = 즉시)
+        public const double DefDas = 130, DefMove = 40, DefSoft = 40, MaxSpeed = 150;
+        public static double Das => Kit.GetNum("das", DefDas); public static double Move => Kit.GetNum("mv", DefMove); public static double Soft => Kit.GetNum("sdf", DefSoft);
+        /// <summary>1.1 까지의 '반복 간격(ms)' 을 속도로 바꿔 이어 씀</summary>
+        public static void Migrate() { foreach (var p in new[] { new[] { "arr", "mv" }, new[] { "soft", "sdf" } }) { double ms = Kit.GetNum(p[0], -1); if (ms < 0) continue; if (Kit.GetNum(p[1], -1) < 0) Kit.Set(p[1], ms == 0 ? 0 : Math.Min(MaxSpeed, Math.Round(1000 / ms, 1))); Kit.Set(p[0], null); } }
+        public static int Hund(double v) => (int)Math.Round(v * 100);
+        public static void Speeds(Config c) { c.Das100 = Hund(Das); c.Move100 = Hund(Move); c.Soft100 = Hund(Soft); }
         public static float Shake => (float)Kit.GetNum("shake", 60) / 100; public static bool Calm => Kit.GetBool("calm", false); public static bool Patterns => Kit.GetBool("patterns", false);
         public static bool Ghost => Kit.GetBool("ghost", true); public static bool Smooth => Kit.GetBool("smooth", true); public static bool AutoPause => Kit.GetBool("autopause", true); public static bool Fps => Kit.GetBool("fps", false);
         public static float Sfx => (float)Kit.GetNum("sfx", 80) / 100; public static float Music => (float)Kit.GetNum("music", 45) / 100; public static int Previews => (int)Kit.GetNum("previews", 5);
-        public static int Ticks(int ms) => (int)Math.Round(ms * Spec.TicksPerSec / 1000.0);
         /// <summary>자주 읽는 값은 게임 중에 설정 파일을 다시 보지 않게 한 번만 읽어 둠</summary>
         public static bool cGhost = true, cSmooth = true, cCalm, cPatterns; public static float cShake = 0.6f;
         public static void Cache() { cGhost = Ghost; cSmooth = Smooth; cCalm = Calm; cPatterns = Patterns; cShake = Calm ? 0 : Shake; }
@@ -42,7 +47,7 @@ namespace StackNow
         public static bool LowerBetter(Mode m) => m == Mode.Sprint || m == Mode.Versus;
         public static double ValueOf(Session s) { switch (s.Cfg.Mode) { case Mode.Sprint: case Mode.Survive: case Mode.Versus: return s.Me.Tick; case Mode.Four: return s.Me.BestStreak; default: return s.Me.Score; } }
         /// <summary>기록으로 칠 수 있는 판인가 (끝까지 했을 때만 치는 모드)</summary>
-        public static bool Counts(Session s) { var m = s.Cfg.Mode; if (m == Mode.Sprint) return s.Me.Phase == Phase.Done; if (m == Mode.Versus) return s.Winner == 1; if (m == Mode.Four) return s.Cfg.Challenge && s.Me.BestStreak > 0; return (s.Cfg.Endless && s.Me.Score > 0) || m == Mode.Survive || (m == Mode.Timed && s.Me.Score > 0); }
+        public static bool Counts(Session s) { var m = s.Cfg.Mode; if (m == Mode.Sprint) return s.Me.Phase == Phase.Done; if (m == Mode.Versus) return s.Winner == 1 && s.Cfg.Foe > 0; if (m == Mode.Four) return s.Cfg.Challenge && s.Me.BestStreak > 0; return (s.Cfg.Endless && s.Me.Score > 0) || m == Mode.Survive || (m == Mode.Timed && s.Me.Score > 0); }
         public static string Show(Mode m, double v) => LowerBetter(m) || m == Mode.Survive ? Time((int)v) : m == Mode.Four ? I18n.F("{0}번", (int)v) : v.ToString("#,0");
         public static string Time(int ticks) { double s = ticks / (double)Spec.TicksPerSec; return (int)(s / 60) + ":" + (s % 60).ToString("00.00", System.Globalization.CultureInfo.InvariantCulture); }
 
@@ -59,7 +64,7 @@ namespace StackNow
         public static int Finish(Session s, out string file)
         {
             file = null; var g = s.Me; var t = Sub("total"); void Add(string k, double v) { t[k] = (t.TryGetValue(k, out var o) && o is double d ? d : 0) + v; } void Max(string k, double v) { t[k] = Math.Max(t.TryGetValue(k, out var o) && o is double d ? d : 0, v); }
-            Add("plays", 1); Add("plays." + s.Cfg.Mode, 1); Add("ticks", g.Tick); Add("pieces", g.Pieces); Add("lines", g.HalfLines / 2.0); Add("melted", g.Dissolved); Add("echoes", g.Echoes); Add("skills", g.Skills); Add("tucks", g.Tucks); Add("cleans", g.Cleans); Max("streak", g.BestStreak); Max("echo", g.BestEcho); if (s.Winner == 1) Add("wins", 1);
+            Add("plays", 1); Add("plays." + s.Cfg.Mode, 1); Add("ticks", g.Tick); Add("pieces", g.Pieces); Add("lines", g.HalfLines / 2.0); Add("melted", g.Dissolved); Add("echoes", g.Echoes); Add("skills", g.Skills); Add("tucks", g.Tucks); Add("cleans", g.Cleans); Max("streak", g.BestStreak); Max("echo", g.BestEcho); if (s.Cfg.Mode == Mode.Versus) { if (s.Cfg.Foe == 0) Add(s.Winner == 1 ? "uwins" : s.Winner == 2 ? "uloss" : "udraw", 1); else if (s.Winner == 1) Add("wins", 1); }
             int rank = 0;
             try
             {
@@ -83,19 +88,20 @@ namespace StackNow
             try { var keep = new HashSet<string>(Keys.SelectMany(Top).Select(r => r.Replay).Where(r => r != null)); foreach (var f in Directory.GetFiles(ReplayDir, "*.snr").Where(f => !keep.Contains(Path.GetFileName(f))).OrderByDescending(f => f).Skip(40)) File.Delete(f); } catch (Exception e) { Kit.Log("다시 보기 정리 실패: " + e.Message); }
         }
         public static double Total(string k) => Sub("total").TryGetValue(k, out var o) && o is double d ? d : 0;
-        public static bool Done(string kind, int i) => Sub(kind).ContainsKey(i.ToString()); public static int DoneCount(string kind) => Sub(kind).Count;
+        public static bool Done(string kind, int i) => Sub(kind).ContainsKey(i.ToString()); public static int DoneCount(string kind) => Sub(kind).Count; public static int PuzzlesDone(SetKind f) => Enumerable.Range(0, PuzzleList.All.Length).Count(i => PuzzleList.All[i].Set == f && Done("puzzle", i));
         public static void MarkDone(string kind, int i) { Sub(kind)[i.ToString()] = true; Save(); }
         public static void Wipe() { _d = new Dictionary<string, object>(); Save(); try { foreach (var f in Directory.GetFiles(ReplayDir, "*.snr")) File.Delete(f); } catch { } }
 
         // 모드마다 마지막에 고른 규칙
-        public static Config LoadCfg(Mode m)
+        public static Config LoadCfg(Mode m, SetKind fam)
         {
-            var c = Config.For(m); string s = Kit.Get("mode." + m); if (s.Length == 0) return c;
-            foreach (var p in s.Split(';')) { var kv = p.Split('='); if (kv.Length != 2 || !int.TryParse(kv[1], out int v)) continue; switch (kv[0]) { case "w": if (m != Mode.Four && (v == 8 || v == 12 || v == 16)) c.Width = v; break; case "g": c.GrainOn = v == 1; break; case "r": c.Rift = v == 1; break; case "m": c.Mirror = v == 1; break; case "f": c.Fade = v == 1; break; case "o": c.Flow = v == 1; break; case "h": c.NoHold = v == 1; break; case "v": if (v >= 0 && v <= 4) c.Gravity = (GravityKind)v; break; case "s": if (Config.SetOk(m, (SetKind)v)) c.Set = (SetKind)v; break; case "n": c.Goal = Math.Max(1, v); break; case "t": c.Seconds = Math.Max(10, v); break; case "e": c.Foe = Math.Max(1, Math.Min(5, v)); break; case "c": c.Challenge = v == 1; break; } }
+            var c = Config.For(m); c.Set = fam; string s = Kit.Get(CfgKey(m, fam)); if (s.Length == 0) return c;
+            foreach (var p in s.Split(';')) { var kv = p.Split('='); if (kv.Length != 2 || !int.TryParse(kv[1], out int v)) continue; switch (kv[0]) { case "w": if (m != Mode.Four && (v == 8 || v == 12 || v == 16)) c.Width = v; break; case "g": c.GrainOn = v == 1; break; case "r": c.Rift = v == 1; break; case "m": c.Mirror = v == 1; break; case "f": c.Fade = v == 1; break; case "o": c.Flow = v == 1; break; case "h": c.NoHold = v == 1; break; case "v": if (v >= 0 && v <= 4) c.Gravity = (GravityKind)v; break; case "s": if (fam == SetKind.Four && v == (int)SetKind.Zig) c.Set = SetKind.Zig; break; case "n": c.Goal = Math.Max(1, v); break; case "t": c.Seconds = Math.Max(10, v); break; case "e": c.Foe = Math.Max(0, Math.Min(5, v)); break; case "c": c.Challenge = v == 1; break; } }
             return c;
         }
-        public static void SaveCfg(Config c) { int B(bool b) => b ? 1 : 0; Kit.Set("mode." + c.Mode, $"w={c.Width};g={B(c.GrainOn)};r={B(c.Rift)};m={B(c.Mirror)};f={B(c.Fade)};o={B(c.Flow)};h={B(c.NoHold)};v={(int)c.Gravity};s={(int)c.Set};n={c.Goal};t={c.Seconds};e={c.Foe};c={B(c.Challenge)}"); }
+        static string CfgKey(Mode m, SetKind s) { s = Menu.FamOf(s); return "mode." + m + (s == SetKind.Full ? "" : "." + s); }
+        public static void SaveCfg(Config c) { int B(bool b) => b ? 1 : 0; Kit.Set(CfgKey(c.Mode, c.Set), $"w={c.Width};g={B(c.GrainOn)};r={B(c.Rift)};m={B(c.Mirror)};f={B(c.Fade)};o={B(c.Flow)};h={B(c.NoHold)};v={(int)c.Gravity};s={(int)c.Set};n={c.Goal};t={c.Seconds};e={c.Foe};c={B(c.Challenge)}"); }
         /// <summary>조작 느낌 · 미리 보기 · 씨앗을 넣어 시작할 준비</summary>
-        public static Config Ready(Config c) { c = c.Clone(); c.Das = Opt.Ticks(Opt.DasMs); c.Arr = Opt.Ticks(Opt.ArrMs); c.SoftArr = Math.Max(0, Opt.Ticks(Opt.SoftMs)); c.Previews = Opt.Previews; c.Seed = (ulong)DateTime.Now.Ticks ^ (ulong)Guid.NewGuid().GetHashCode() << 20; return c; }
+        public static Config Ready(Config c) { c = c.Clone(); Opt.Speeds(c); c.Previews = Opt.Previews; c.Seed = (ulong)DateTime.Now.Ticks ^ (ulong)Guid.NewGuid().GetHashCode() << 20; return c; }
     }
 }

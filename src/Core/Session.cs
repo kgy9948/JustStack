@@ -42,7 +42,7 @@ namespace StackNow.Core
         /// <summary>게임 중에 속도를 바꿈: 다시 보기에도 그 순간부터 바뀌게 기록</summary>
         public void Tune(int das, int move, int soft) { if (Cfg.Das100 != das) Extra(0x25, das); if (Cfg.Move100 != move) Extra(0x26, move); if (Cfg.Soft100 != soft) Extra(0x27, soft); }
         /// <summary>사람 상대가 보낸 줄: 받은 틱과 함께 기록해 어디서 다시 돌려도 같게</summary>
-        public void Garbage(int n) { if (Ended || n <= 0) return; Rec(0x24, n); Me.Incoming.Add(n); }
+        public void Garbage(int n) { if (Ended || n <= 0) return; n = Math.Min(n, 40); Rec(0x24, n); Me.Incoming.Add(n); }
         /// <summary>문지르기: 0 시작 · 1 끌기 · 2 떼기</summary>
         public bool Rub(int kind, int cell) { if (Ended) return false; Rec(0x20 | kind, cell); if (kind == 0) return Me.RubStart(cell); if (kind == 1) return Me.RubTo(cell); if (kind == 3) { Me.Facing = cell == 0 ? -1 : 1; return true; } Me.RubEnd(); return true; }
 

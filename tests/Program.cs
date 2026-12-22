@@ -22,6 +22,7 @@ namespace StackNow.Tests
             if (a.Length > 0 && a[0] == "none") return 0;
             if (a.Length > 0 && a[0] == "sim") { Sim.Run(a); return 0; }
             if (a.Length > 0 && a[0] == "nethost") { using (var h = new NetHost("PC", SetKind.Full, int.Parse(a[1]), true)) { Console.WriteLine("port " + h.Port); for (int i = 0; i < 6000 && h.Link == null; i++) System.Threading.Thread.Sleep(5); if (h.Link == null) return 3; Console.WriteLine(NetPlay(h.Link, 5, 3)); } return 0; }
+            if (a.Length > 0 && a[0] == "nets") { int bad = 0; Parallel.For(0, int.Parse(a[1]), new ParallelOptions { MaxDegreeOfParallelism = 6 }, i => { using (var h = new NetHost("a", SetKind.Full, 0, true)) { string b = null; var t = new System.Threading.Thread(() => { using (var l = NetLink.Join(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, h.Port), "b")) b = NetPlay(l, 2 + i % 3, 3, i + 1); }); t.Start(); while (h.Link == null) System.Threading.Thread.Sleep(2); var r = NetPlay(h.Link, 5 - i % 3, 3, i + 1); t.Join(); if ((r + b).Contains("False") || (r + b).Contains("승자 0")) { System.Threading.Interlocked.Increment(ref bad); Console.WriteLine(i + ": " + r + " || " + b); } } }); Console.WriteLine("어긋남 " + bad); return bad; }
             if (a.Length > 0 && a[0] == "lost")
             {
                 foreach (var f in Directory.GetFiles(a[1], "*.snr"))
@@ -147,17 +148,17 @@ namespace StackNow.Tests
             string old = Path.Combine("android", "app", "src", "test", "resources", "snr"); if (Directory.Exists(old)) foreach (var f in Directory.GetFiles(old, "*.snr")) Check(new Player(Replay.Load(f)).Matches, "다시 보기 " + Path.GetFileName(f));
         }
         /// <summary>한쪽 끝: 컴퓨터가 두며 판마다 승부 · 상대 판과의 일치를 확인. 시간은 실제보다 빠르게</summary>
-        static string NetPlay(NetLink l, int skill, int games)
+        static string NetPlay(NetLink l, int skill, int games, int salt = 0)
         {
-            var o = new List<string>(); var m = new NetMatch(l); var my = new Config { Das100 = 9000 + skill * 111, Move100 = 5550, Soft100 = 7000 }; var rnd = new Random(skill);
+            var o = new List<string>(); var m = new NetMatch(l); var my = new Config { Das100 = 9000 + skill * 111, Move100 = 5550, Soft100 = 7000 }; var rnd = new Random(skill); bool next = false;
             for (int k = 0; k < games; k++)
             {
-                if (l.Host) m.Open(new Config { Mode = Mode.Versus, Foe = 0, Seed = (ulong)(k * 77 + 5), Set = (SetKind)new[] { 0, 5, 6 }[k % 3], Width = 12 }, my); else { int w = 0; while (!m.Pump(my) && w++ < 4000) { l.Flush(); System.Threading.Thread.Sleep(2); } if (m.S == null) return "시작 못 함"; }
+                if (l.Host) m.Open(new Config { Mode = Mode.Versus, Foe = 0, Seed = (ulong)(k * 77 + 5 + salt * 1000), Set = (SetKind)new[] { 0, 5, 6 }[(k + salt) % 3], Width = 12 }, my); else { int w = 0; while (!next && !m.Pump(my) && w++ < 4000) { l.Flush(); System.Threading.Thread.Sleep(2); } next = false; if (m.S == null) return "시작 못 함"; }
                 var s = m.S; var b = new Bot(skill, (ulong)k) { PaceTicks = skill > 3 ? 40 : 90, Press = s.Press, Release = s.Release }; int n = 0;
                 while (s.Winner == 0 && n++ < 3000) { for (int i = 0; i < 160 && !s.Ended; i++) { b.Step(s.Me); if (rnd.Next(600) == 0) { s.Press(Act.Left); } if (rnd.Next(300) == 0) s.Release(Act.Left); s.Step(); s.Me.Events.Clear(); } m.Pump(my); s.Foe.Events.Clear(); l.Flush(); System.Threading.Thread.Sleep(1); if (Environment.GetEnvironmentVariable("SN_NET") != null && n % 100 == 0) Console.WriteLine($"{l.Host} 판{k} n{n} 나 {s.Me.Tick} {s.Me.Phase} 상대 {s.Foe.Tick} {s.Foe.Phase} 살아있음 {l.Alive} {l.Error} 조용 {l.Silence}"); if (s.Me.Tick > 240 * 40 && !s.Ended && !l.Host) s.GiveUp(); }
                 for (int i = 0; i < 500 && m.Same == null; i++) { if (s.Winner != 0 && s.Me.Phase < Phase.Over) { for (int j = 0; j < 1; j++) { } l.Hash(s.Me.Hash()); break; } m.Pump(my); l.Flush(); System.Threading.Thread.Sleep(2); }
                 o.Add($"승자 {s.Winner} 같음 {m.Same?.ToString() ?? "-"} 받은줄 {s.Log.Count(x => x.Code == 0x24)}"); var r = Replay.From(s); o[k] += " 다시보기 " + (s.Me.Phase >= Phase.Over ? new Player(r).Matches.ToString() : "-");
-                m.Ready(); for (int i = 0; i < 15000 && !m.FoeReady && l.Alive; i++) { m.Pump(my); l.Flush(); System.Threading.Thread.Sleep(2); }
+                m.Ready(); for (int i = 0; i < 15000 && !m.FoeReady && !next && l.Alive; i++) { next = m.Pump(my); l.Flush(); System.Threading.Thread.Sleep(2); }
             }
             System.Threading.Thread.Sleep(100); return string.Join(" / ", o);
         }

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.0 (2026-12-22) — 조각 묶음 넷 · 사람과 대전 · 입력 지연 줄임 · Four piece sets, versus people, lower input lag
+- **입력 지연을 크게 줄였습니다 (Windows)**: 다 그린 화면이 모니터에 나오기까지 3~4장씩 줄을 서던 것을 없애고, 키를 누르면 다음 주사를 기다리지 않고 바로 다시 그립니다. 키를 누른 뒤 모니터에 나오기까지 31 ms → 18 ms (중앙값, 144 Hz 에서 잰 값)
+- **줄을 지울 때 멈추지 않습니다**: 다음 조각이 바로 나오고, 덩이가 녹는 동안 누른 이동도 사라지지 않습니다
+- 한글 입력 상태에서 글자 키가 입력기로 가던 문제를 고쳤습니다
+- **이동 · 소프트 드롭 속도를 소수점까지**: 설정에서 좌우 이동 속도(칸/초), 이동 반복 시작(ms), 소프트 드롭 속도(줄/초)를 슬라이더와 − + 로 0.1 씩. 끝까지 올리면 즉시
+- **고정 모드 넷**: Stacks(2 · 3 · 4 · 5칸) · Ttacks(4칸만) · Ptacks(5칸만) · Htacks(2 · 3 · 4 · 5 · 6칸, 여섯 칸 60가지). 묶음마다 끝없이 · 줄 빨리 지우기 · 제한 시간 · 4와이드 · 버티기 · 대전 · 퍼즐 · 연습장이 따로 있고 기록도 따로 남습니다
+- **사람과 대전**: 같은 네트워크의 방을 찾거나 주소로 들어갑니다. PC 와 폰끼리도 되고, PC 에서는 한 대로 둘이서도 할 수 있습니다. 봇 대전은 그대로 5단계
+- Ttacks · Ptacks · Htacks 용 퍼즐 43개 추가 (모두 78개)
+- **Android**: 튕기기를 손을 떼기 전에 알아채 더 빨리 반응합니다. 예전 다시 보기 파일도 그대로 열립니다
+
+---
+- **Much lower input lag (Windows)**: finished frames no longer wait in a queue of three or four, and a key press redraws at once instead of waiting for the next refresh. Key press to monitor went from 31 ms to 18 ms (median, measured at 144 Hz)
+- **Clearing a line no longer pauses the game**: the next piece appears right away, and moves you make while a bond melts are kept
+- Fixed letter keys going to the Korean input method instead of the game
+- **Move and soft drop speed down to a decimal**: set sideways speed (cells/s), repeat delay (ms) and soft drop speed (rows/s) with sliders and − + buttons in 0.1 steps. All the way up is instant
+- **Four piece sets**: Stacks (2 to 5 cells), Ttacks (4 only), Ptacks (5 only) and Htacks (2 to 6, with all sixty six-cell shapes). Each has its own Endless, Line Dash, Time Limit, 4-Wide, Hold Out, Versus, Puzzles and Practice, with separate records
+- **Versus people**: find a room on your network or join by address. PC and phone can play each other, and two people can share one PC. Bots still come in five levels
+- 43 new puzzles for Ttacks, Ptacks and Htacks (78 in all)
+- **Android**: flicks register before you lift your finger. Older replay files still open
+
 ## 1.1.0 (2026-12-22) — 부팅 애니메이션 · Startup animation
 - **앱을 켤 때 짧은 부팅 애니메이션**: 조각이 떨어져 그릇에 쏙 들어갑니다. 이어서 로고 자리에서 원이 열리며 바로 앱 화면이 나옵니다 (약 1.5초)
 - **끄기**: 설정 › 화면 의 부팅 애니메이션 항목. 클릭하거나 키를 누르면 그때만 건너뜁니다. Windows 의 애니메이션 효과를 꺼 두었으면 나오지 않습니다

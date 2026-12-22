@@ -43,8 +43,14 @@ namespace StackNow
         {
             int vk = (int)w; long lp = l.ToInt64(); bool ext = (lp >> 24 & 1) != 0;
             if (vk == 0x10) return (Keys)MapVirtualKey((uint)(lp >> 16 & 0xff), 3); if (vk == 0x11) return ext ? Keys.RControlKey : Keys.LControlKey; if (vk == 0x12) return ext ? Keys.RMenu : Keys.LMenu;
+            // 숫자판(NumLock 이 꺼져 있어도)을 화살표와 구별 → 둘이서 할 때 둘째 사람의 키
+            if (!ext) switch ((Keys)vk) { case Keys.Left: return Keys.NumPad4; case Keys.Right: return Keys.NumPad6; case Keys.Up: return Keys.NumPad8; case Keys.Down: return Keys.NumPad2; case Keys.Clear: return Keys.NumPad5; case Keys.Home: return Keys.NumPad7; case Keys.PageUp: return Keys.NumPad9; case Keys.End: return Keys.NumPad1; case Keys.PageDown: return Keys.NumPad3; case Keys.Insert: return Keys.NumPad0; case Keys.Delete: return Keys.Decimal; }
             return (Keys)vk;
         }
+        /// <summary>둘이서 할 때 둘째 사람: 숫자판 (게임패드가 있으면 게임패드도)</summary>
+        public static readonly Keys[] Key2 = { Keys.NumPad4, Keys.NumPad6, Keys.NumPad5, Keys.NumPad0, Keys.NumPad8, Keys.NumPad7, Keys.NumPad9, Keys.Decimal, Keys.Add, Keys.NumPad1, Keys.NumPad2, Keys.NumPad3 };
+        public static int Find2(Keys k) => Array.IndexOf(Key2, k);
+        public static string Label2(Act a) => PadOn && Pad[(int)a] != 0 ? PadName(Pad[(int)a]) : KeyName(Key2[(int)a]);
         public static string KeyName(Keys k)
         {
             switch (k)
@@ -53,6 +59,7 @@ namespace StackNow
                 case Keys.LControlKey: return "L Ctrl"; case Keys.RControlKey: return "R Ctrl"; case Keys.LMenu: return "L Alt"; case Keys.RMenu: return "R Alt"; case Keys.Back: return "Backspace"; case Keys.Return: return "Enter"; case Keys.Escape: return "Esc"; case Keys.Capital: return "Caps";
                 case Keys.Oemcomma: return ","; case Keys.OemPeriod: return "."; case Keys.OemQuestion: return "/"; case Keys.OemSemicolon: return ";"; case Keys.OemQuotes: return "'"; case Keys.OemOpenBrackets: return "["; case Keys.OemCloseBrackets: return "]"; case Keys.OemMinus: return "-"; case Keys.Oemplus: return "="; case Keys.Oemtilde: return "`";
             }
+            if (k >= Keys.NumPad0 && k <= Keys.NumPad9) return "Num " + ((int)k - (int)Keys.NumPad0); if (k == Keys.Decimal) return "Num ."; if (k == Keys.Add) return "Num +";
             if (k >= Keys.D0 && k <= Keys.D9) return ((int)k - (int)Keys.D0).ToString();
             return k.ToString();
         }

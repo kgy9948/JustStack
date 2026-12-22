@@ -86,10 +86,12 @@ namespace StackNow.Core
     /// <summary>방: 상대가 들어오기를 기다리며, 같은 공유기에서 찾는 사람에게 답함</summary>
     public sealed class NetHost : IDisposable
     {
+        /// <summary>시험: 이 PC 안에서만</summary>
+        public static bool LocalOnly;
         TcpListener _l; UdpClient _u; volatile bool _quit; public volatile NetLink Link; public string Error; public int Port { get; private set; }
         public NetHost(string me, SetKind set, int port = NetLink.Port, bool local = false)
         {
-            var any = local ? IPAddress.Loopback : IPAddress.Any;      // local: 이 PC 안에서만 (시험 · 방화벽 물음 없음)
+            var any = local || LocalOnly ? IPAddress.Loopback : IPAddress.Any;      // local: 이 PC 안에서만 (시험 · 방화벽 물음 없음)
             try { _l = new TcpListener(any, port); _l.Start(1); } catch (SocketException) { _l = new TcpListener(any, 0); _l.Start(1); }
             Port = ((IPEndPoint)_l.LocalEndpoint).Port;
             new Thread(() => { while (!_quit && Link == null) try { var c = _l.AcceptTcpClient(); try { Link = NetLink.Accept(c, me); } catch (Exception) { c.Close(); } } catch (Exception e) { if (!_quit) Error = e.Message; break; } }) { IsBackground = true, Name = "net-host" }.Start();
@@ -109,7 +111,7 @@ namespace StackNow.Core
     public sealed class NetFinder : IDisposable
     {
         readonly UdpClient _u = new UdpClient(new IPEndPoint(IPAddress.Any, 0)) { EnableBroadcast = true }; readonly bool _local; volatile bool _quit; readonly Dictionary<string, NetRoom> _r = new Dictionary<string, NetRoom>();
-        public NetFinder(bool local = false) { _local = local; new Thread(Ask) { IsBackground = true, Name = "net-ask" }.Start(); new Thread(Hear) { IsBackground = true, Name = "net-hear" }.Start(); }
+        public NetFinder(bool local = false) { _local = local || NetHost.LocalOnly; new Thread(Ask) { IsBackground = true, Name = "net-ask" }.Start(); new Thread(Hear) { IsBackground = true, Name = "net-hear" }.Start(); }
         void Ask()
         {
             var q = Encoding.ASCII.GetBytes("SNQ2");
@@ -139,7 +141,7 @@ namespace StackNow.Core
     public sealed class NetMatch
     {
         public readonly NetLink Link; public Session S { get; private set; } public bool Lost { get; private set; } public string Why; public bool FoeReady; public bool? Same { get; private set; } public int PingMs { get; private set; } = -1;
-        readonly Queue<Key3> _foe = new Queue<Key3>(); int _known, _sent; Config _speed; bool _hashed; ulong _foeHash; bool _gotHash; Config _start; int _pingAt;
+        readonly Queue<Key3> _foe = new Queue<Key3>(); int _known, _sent; Config _speed; bool _hashed; ulong _foeHash; bool _gotHash; int _pingAt;
         public NetMatch(NetLink l) { Link = l; }
         /// <summary>방 주인이 새 판을 열 때 부름</summary>
         public void Open(Config c, Config my) { Link.Start(c); Begin(c, my); Link.Flush(); }
@@ -184,7 +186,7 @@ namespace StackNow.Core
         }
         static void Apply(Game g, Key3 k)
         {
-            int c = k.Code; if (c == 0x24) g.Incoming.Add(Math.Min(40, (int)k.Arg)); else if (c == 0x25) g.Cfg.Das100 = k.Arg; else if (c == 0x26) g.Cfg.Move100 = k.Arg; else if (c == 0x27) g.Cfg.Soft100 = k.Arg;
+            int c = k.Code; if (c == 0x24) g.Incoming.Add(k.Arg); else if (c == 0x25) g.Cfg.Das100 = k.Arg; else if (c == 0x26) g.Cfg.Move100 = k.Arg; else if (c == 0x27) g.Cfg.Soft100 = k.Arg;
             else if (c == 0x28) g.GiveUp(); else if (c == 0x20) g.RubStart(k.Arg); else if (c == 0x21) g.RubTo(k.Arg); else if (c == 0x22) g.RubEnd(); else if (c == 0x23) g.Facing = k.Arg == 0 ? -1 : 1;
             else if ((c & 0x7f) < 14) { if ((c & 0x80) != 0) g.Press((Act)(c & 0x7f)); else g.Release((Act)c); }
         }

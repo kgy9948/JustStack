@@ -10,15 +10,15 @@ import kotlin.concurrent.thread
 /** 폰 엔진끼리, 그리고 PC 엔진(StackNow.Tests.exe nethost, SN_PCHOST=포트)과 소켓으로 붙어 끝까지 같은 판인지 */
 class NetTest {
     private fun play(l: NetLink, skill: Int, games: Int): List<String> {
-        val o = ArrayList<String>(); val m = NetMatch(l); val my = Config(das100 = 8765, move100 = 4321, soft100 = 5432)
+        val o = ArrayList<String>(); val m = NetMatch(l); var next = false; val my = Config(das100 = 8765, move100 = 4321, soft100 = 5432)
         for (k in 0 until games) {
-            if (l.host) m.open(Config(mode = Mode.Versus, foe = 0, seed = k * 91L + 3, set = SetKind.entries[intArrayOf(0, 3, 6)[k % 3]]), my) else { var w = 0; while (!m.pump(my) && w++ < 5000) { l.flush(); Thread.sleep(2) } }
+            if (l.host) m.open(Config(mode = Mode.Versus, foe = 0, seed = k * 91L + 3, set = SetKind.entries[intArrayOf(0, 3, 6)[k % 3]]), my) else { var w = 0; while (!next && !m.pump(my) && w++ < 5000) { l.flush(); Thread.sleep(2) }; next = false }
             val s = m.s!!; val b = Bot(skill, k.toLong()).apply { pace = if (skill > 3) 40 else 90 }; var n = 0
             // 컴퓨터가 두는 입력도 기록 · 전송되게 세션을 거침
             b.press = { a, d -> if (d) s.press(a) else s.release(a) }
             while (s.winner == 0 && n++ < 4000) { for (i in 0 until 160) if (!s.ended) { b.step(s.me); s.step(); s.me.events.clear() }; m.pump(my); s.foe!!.events.clear(); l.flush(); Thread.sleep(1); if (s.me.tick > 240 * 40 && !s.ended && !l.host) s.giveUp() }
             var i = 0; while (i++ < 500 && m.same == null) { if (s.winner != 0 && s.me.phase < Phase.Over) { l.hash(s.me.hash()); break }; m.pump(my); l.flush(); Thread.sleep(2) }
-            o.add("승자 ${s.winner} 같음 ${m.same}"); m.ready(); i = 0; while (i++ < 15000 && !m.foeReady && l.alive) { m.pump(my); l.flush(); Thread.sleep(2) }
+            o.add("승자 ${s.winner} 같음 ${m.same}"); m.ready(); i = 0; while (i++ < 15000 && !m.foeReady && !next && l.alive) { next = m.pump(my); l.flush(); Thread.sleep(2) }
         }
         Thread.sleep(100); return o
     }

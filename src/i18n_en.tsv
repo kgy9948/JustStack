@@ -164,7 +164,7 @@
 컴퓨터 {0}단계	Computer level {0}
 기본 규칙	Default rules
 판과 조각	Board and pieces
-판은 가로 열두 칸, 세로 스물두 칸입니다. 조각은 두 칸짜리부터 다섯 칸짜리까지 열두 가지이고, 한 가방에 하나씩 섞여 나옵니다. 한 가방은 모두 마흔여덟 칸 — 정확히 네 줄입니다. '4칸 조각만'과 '5칸 조각만'은 기본 가방에 없는 모양까지 더한 전용 가방(일곱 가지 · 열여덟 가지)을 씁니다.	The board is twelve cells wide and twenty-two high. There are twelve pieces, from two to five cells, and each comes once per shuffled bag. A bag adds up to 48 cells: exactly four rows. 'Four-cell pieces' and 'Five-cell pieces' use their own bags of seven and eighteen shapes, including ones the normal bag never deals.
+판은 가로 열두 칸, 세로 스물두 칸입니다. 조각은 두 칸짜리부터 다섯 칸짜리까지 열두 가지이고, 한 가방에 하나씩 섞여 나옵니다. 한 가방은 모두 마흔여덟 칸 — 정확히 네 줄입니다. 여기까지가 Stacks 이고, Ttacks 는 네 칸짜리 일곱 가지, Ptacks 는 다섯 칸짜리 열여덟 가지, Htacks 는 기본 열두 가지에 여섯 칸짜리 예순 가지를 여덟 개씩 섞어 씁니다.	The board is twelve cells wide and twenty-two high. There are twelve pieces, from two to five cells, and each comes once per shuffled bag. A bag adds up to 48 cells: exactly four rows. That's Stacks. Ttacks deals the seven four-cell shapes, Ptacks the eighteen five-cell shapes, and Htacks mixes the twelve basics with eight of the sixty six-cell shapes at a time.
 밀어내기	Nudging
 돌릴 자리가 막혀 있으면 도는 쪽 옆 → 반대쪽 옆 → 아래 → 위 → 두 칸 옆 순서로 자리를 찾습니다. 위로 밀리는 것은 조각마다 네 번까지입니다. 사방이 막힌 자리에 넣으면 '끼움'으로 100점을 더 받습니다.	If there's no room to rotate, the piece looks for a spot in this order: the turning side, the other side, down, up, two cells sideways. Each piece can be nudged up at most four times. Locking a piece where it can't move left, right or up is a tuck, worth 100 extra points.
 결과 덩이	Grain and bonds
@@ -344,8 +344,8 @@ StackNow 는 결을 잇는 게임입니다. 같은 결을 열두 칸 이어 덩�
 크게	Big
 4칸만	4 cells
 5칸만	5 cells
-4칸 조각만	Four-cell pieces
-5칸 조각만	Five-cell pieces
+4칸 조각만	4 cells only
+5칸 조각만	5 cells only
 S · L 모양만	S · L shapes only
 일곱 가지 모두	All seven
 네 칸짜리 일곱 가지, 또는 S · L 모양만	All seven four-cell shapes, or just S and L
@@ -354,3 +354,63 @@ S · L 모양만	S · L shapes only
 새 버전 확인	Check for updates
 판이 진행 중입니다. 끝내거나 그만둔 뒤에 업데이트할 수 있습니다.	A game is in progress. Finish or quit it before updating.
 앱을 켤 때 부팅 애니메이션 보기	Play the startup animation when the app opens
+들어가는 중…	Joining…
+주소를 다시 확인해 주세요	Check the address and try again
+시작을 기다리는 중…	Waiting for the game to start…
+상대 찾기	Find an opponent
+같은 네트워크의 방	Rooms on this network
+들어가기 ›	Join ›
+찾는 중	Searching
+상대가 '방 만들기'를 누르면 여기에 나옵니다	Rooms show up here once someone creates one
+주소로 들어가기	Join by address
+예: 192.168.0.12	e.g. 192.168.0.12
+들어가기	Join
+다른 집 · 다른 네트워크에 있는 사람과는 Tailscale 같은 VPN 으로 묶거나, 방을 만드는 쪽 공유기에서 TCP 47824 를 열어야 합니다. StackNow 는 중계 서버를 두지 않습니다.	To play someone on another network, connect through a VPN such as Tailscale, or open TCP port 47824 on the host's router. StackNow has no relay server.
+방 만들기	Create a room
+처음이면 Windows 가 방화벽 허용을 물을 수 있습니다. 허용해야 상대가 들어올 수 있습니다.	Windows may ask to allow StackNow through the firewall the first time. Others can only join if you allow it.
+한 PC 에서 둘이	Two players on this PC
+왼쪽은 내 키 설정, 오른쪽은 게임패드 또는 숫자판 (4 6 이동 · 5 천천히 · 0 바로 · 8 회전).	Left: your own keys. Right: gamepad or number pad (4 6 move, 5 soft drop, 0 hard drop, 8 rotate).
+왼쪽은 내 키 설정, 오른쪽은 숫자판 (4 6 이동 · 5 천천히 · 0 바로 · 8 회전). 게임패드를 꽂으면 오른쪽이 씁니다.	Left: your own keys. Right: number pad (4 6 move, 5 soft drop, 0 hard drop, 8 rotate). If you plug in a gamepad, the right player uses it.
+상대를 기다리는 중…	Waiting for an opponent…
+내 주소	Your address
+내 이름	Your name
+이름	Name
+2 · 3 · 4 · 5칸 조각	2 to 5 cells
+5칸 조각만 (펜토미노)	5 cells only (pentominoes)
+2 · 3 · 4 · 5 · 6칸 조각	2 to 6 cells
+사람 또는 컴퓨터와 줄을 주고받기	Trade lines with a person or a bot
+4와이드	4-Wide
+4와이드 도전	4-Wide Challenge
+4와이드 연습	4-Wide Practice
+상대	Opponent
+유저	Player
+봇	Bot
+같은 네트워크에 있는 사람, 주소를 아는 사람, 또는 한 PC 앞의 두 사람이 겨룹니다. PC 와 폰끼리도 됩니다. 규칙은 방을 만든 사람의 것을 따릅니다.	Play someone on your network, someone whose address you know, or a friend at the same PC. PC and phone can play each other too. The host's rules apply.
+{0}승 {1}패	{0} won, {1} lost
+사람과 승 · 패	Won · lost against people
+좌우 이동 속도	Sideways speed
+옆 키를 누르고 있을 때 1초에 몇 칸. 끝까지 올리면 벽까지 바로	Cells per second while you hold left or right. All the way up goes straight to the wall
+칸/초	cells/s
+이동 반복 시작	Repeat delay
+누르고 있을 때 저절로 움직이기 시작하기까지의 시간	How long you hold before the piece starts to repeat
+소프트 드롭 속도	Soft drop speed
+천천히 내리기를 누를 때 1초에 몇 줄. 끝까지 올리면 바닥까지 바로	Rows per second while you hold soft drop. All the way up goes straight to the floor
+줄/초	rows/s
+누르고 있을 때 1초에 몇 칸	Cells per second while held
+저절로 움직이기 시작하기까지	Time before the piece starts to repeat
+왼쪽 · 키보드	Left · keyboard
+오른쪽 · 게임패드 · 숫자판	Right · gamepad, number pad
+오른쪽 · 숫자판	Right · number pad
+2 ~ 5칸	2 to 5 cells
+6칸	6 cells
+게임은 계속되고 있습니다	The game is still running
+항복하기	Give up
+왼쪽이 이겼습니다!	Left player wins!
+오른쪽이 이겼습니다!	Right player wins!
+비겼습니다	It's a draw
+상대가 다시 하자고 합니다 — 받기	Your opponent wants a rematch — accept
+StackNow 가 아니거나 판이 다릅니다	That isn't StackNow, or the versions differ
+연결이 끊겼습니다	The connection was lost
+상대가 응답하지 않습니다	No answer from that address
+판이 다릅니다	The versions differ
+상대가 나갔습니다	Your opponent left

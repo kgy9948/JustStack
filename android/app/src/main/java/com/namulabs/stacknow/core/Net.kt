@@ -10,7 +10,6 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
 import kotlin.math.max
-import kotlin.math.min
 
 class NetRoom(val name: String, val at: InetSocketAddress, val set: SetKind, var seen: Long)
 private fun clean(s: String) = s.filter { !it.isISOControl() }.take(24)
@@ -104,6 +103,6 @@ class NetMatch(val link: NetLink) {
         if (s.winner == 0) { val a = s.me.phase >= Phase.Over; val b = g.phase >= Phase.Over; val ta = s.me.tick; val tb = g.tick; if (a && b) s.winner = if (ta > tb) 1 else if (ta < tb) 2 else 3 else if (a && tb > ta) s.winner = 2 else if (b && ta > tb) s.winner = 1 }
         s.me.outAttack = 0; if (s.me.tick != sent) { sent = s.me.tick; link.tick(sent) }; if (s.me.phase >= Phase.Over && !hashed) { hashed = true; link.hash(s.me.hash()) }; foeHash?.let { if (same == null && g.phase >= Phase.Over) same = g.hash() == it }
     }
-    private fun apply(g: Game, k: Key) { val c = k.code; when { c == 0x24 -> g.incoming.add(min(40, k.arg)); c == 0x25 -> g.cfg.das100 = k.arg; c == 0x26 -> g.cfg.move100 = k.arg; c == 0x27 -> g.cfg.soft100 = k.arg; c == 0x28 -> g.giveUp(); c == 0x20 -> g.rubStart(k.arg); c == 0x21 -> g.rubTo(k.arg); c == 0x22 -> g.rubEnd(); c == 0x23 -> g.facing = if (k.arg == 0) -1 else 1; (c and 0x7f) < 14 -> if (c and 0x80 != 0) g.press(Act.entries[c and 0x7f]) else g.release(Act.entries[c]) } }
+    private fun apply(g: Game, k: Key) { val c = k.code; when { c == 0x24 -> g.incoming.add(k.arg); c == 0x25 -> g.cfg.das100 = k.arg; c == 0x26 -> g.cfg.move100 = k.arg; c == 0x27 -> g.cfg.soft100 = k.arg; c == 0x28 -> g.giveUp(); c == 0x20 -> g.rubStart(k.arg); c == 0x21 -> g.rubTo(k.arg); c == 0x22 -> g.rubEnd(); c == 0x23 -> g.facing = if (k.arg == 0) -1 else 1; (c and 0x7f) < 14 -> if (c and 0x80 != 0) g.press(Act.entries[c and 0x7f]) else g.release(Act.entries[c]) } }
     fun ready() { link.simple(NetLink.READY); link.flush() }
 }

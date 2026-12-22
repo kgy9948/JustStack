@@ -27,25 +27,27 @@ fun T(s: String) = I18n.t(s)
 
 object Opt {
     lateinit var sp: SharedPreferences
-    var theme = "auto"; var lang = "auto"; var control = 0; var lefty = false; var sens = 1f; var das = 150; var arr = 30; var ghost = true; var patterns = false; var calm = false; var haptic = true; var motion = true; var sfx = 80; var music = 40; var previews = 5; var fps = false; var update = true; var ready = false
+    var theme = "auto"; var lang = "auto"; var control = 0; var lefty = false; var sens = 1f; var das = 130f; var mv = 40f; var sdf = 40f; var family = 0; var nick = ""; var ghost = true; var patterns = false; var calm = false; var haptic = true; var motion = true; var sfx = 80; var music = 40; var previews = 5; var fps = false; var update = true; var ready = false
     fun load(c: Context) {
-        sp = c.getSharedPreferences("stacknow", Context.MODE_PRIVATE); theme = sp.getString("theme", "auto")!!; lang = sp.getString("lang", "auto")!!; control = sp.getInt("control", 0).coerceIn(0, 2); lefty = sp.getBoolean("lefty", false); sens = sp.getFloat("sens", 1f); das = sp.getInt("das", 150); arr = sp.getInt("arr", 30)
+        sp = c.getSharedPreferences("stacknow", Context.MODE_PRIVATE); theme = sp.getString("theme", "auto")!!; lang = sp.getString("lang", "auto")!!; control = sp.getInt("control", 0).coerceIn(0, 2); lefty = sp.getBoolean("lefty", false); sens = sp.getFloat("sens", 1f); das = sp.getFloat("das2", 130f); mv = sp.getFloat("mv", 40f); sdf = sp.getFloat("sdf", 40f); family = sp.getInt("family", 0).coerceIn(0, 3); nick = sp.getString("nick", "")!!.ifEmpty { "Stacker ${(100..999).random()}".also { sp.edit().putString("nick", it).apply() } }
         ghost = sp.getBoolean("ghost", true); patterns = sp.getBoolean("patterns", false); calm = sp.getBoolean("calm", false); haptic = sp.getBoolean("haptic", true); motion = sp.getBoolean("motion", true); sfx = sp.getInt("sfx", 80); music = sp.getInt("music", 40); previews = sp.getInt("previews", 5); fps = sp.getBoolean("fps", false); update = sp.getBoolean("update", true); ready = sp.getBoolean("ready", false)
     }
-    fun save() = sp.edit().putString("theme", theme).putString("lang", lang).putInt("control", control).putBoolean("lefty", lefty).putFloat("sens", sens).putInt("das", das).putInt("arr", arr).putBoolean("ghost", ghost).putBoolean("patterns", patterns).putBoolean("calm", calm).putBoolean("haptic", haptic).putBoolean("motion", motion).putInt("sfx", sfx).putInt("music", music).putInt("previews", previews).putBoolean("fps", fps).putBoolean("update", update).putBoolean("ready", ready).apply()
+    fun save() = sp.edit().putString("theme", theme).putString("lang", lang).putInt("control", control).putBoolean("lefty", lefty).putFloat("sens", sens).putFloat("das2", das).putFloat("mv", mv).putFloat("sdf", sdf).putInt("family", family).putString("nick", nick).putBoolean("ghost", ghost).putBoolean("patterns", patterns).putBoolean("calm", calm).putBoolean("haptic", haptic).putBoolean("motion", motion).putInt("sfx", sfx).putInt("music", music).putInt("previews", previews).putBoolean("fps", fps).putBoolean("update", update).putBoolean("ready", ready).apply()
     fun skin(c: Context) = if (theme == "dark" || (theme == "auto" && (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)) Skin.Dark else Skin.Light
 
-    fun mode(m: Mode): Config {
-        val c = Config.of(m); if (m != Mode.Four && m != Mode.Practice) c.touch = true; val s = sp.getString("mode.$m", "")!!; if (s.isEmpty()) return c
+    const val MAX_SPEED = 150f
+    private fun key(m: Mode, s: SetKind) = "mode.$m" + Menu.famOf(s).let { if (it == SetKind.Full) "" else ".$it" }
+    fun mode(m: Mode, fam: SetKind = Menu.fams[family]): Config {
+        val c = Config.of(m); c.set = fam; if (m != Mode.Four && m != Mode.Practice) c.touch = true; val s = sp.getString(key(m, fam), "")!!; if (s.isEmpty()) return c
         for (p in s.split(';')) { val (k, x) = p.split('=').takeIf { it.size == 2 } ?: continue; val v = x.toIntOrNull() ?: continue; val b = v == 1
-            when (k) { "w" -> if (m != Mode.Four && (v == 8 || v == 12 || v == 16)) c.width = v; "g" -> c.grain = b; "r" -> c.rift = b; "m" -> c.mirror = b; "f" -> c.fade = b; "o" -> c.flow = b; "h" -> c.noHold = b; "p" -> c.touch = b; "v" -> c.gravity = Gravity.entries.getOrElse(v) { c.gravity }; "s" -> SetKind.entries.getOrNull(v)?.let { if (Config.setOk(m, it)) c.set = it }; "n" -> c.goal = v.coerceIn(1, 200); "t" -> c.seconds = v.coerceIn(10, 3600); "e" -> c.foe = v.coerceIn(1, 5); "c" -> c.challenge = b } }
+            when (k) { "w" -> if (m != Mode.Four && (v == 8 || v == 12 || v == 16)) c.width = v; "g" -> c.grain = b; "r" -> c.rift = b; "m" -> c.mirror = b; "f" -> c.fade = b; "o" -> c.flow = b; "h" -> c.noHold = b; "p" -> c.touch = b; "v" -> c.gravity = Gravity.entries.getOrElse(v) { c.gravity }; "s" -> if (fam == SetKind.Four && v == SetKind.Zig.ordinal) c.set = SetKind.Zig; "n" -> c.goal = v.coerceIn(1, 200); "t" -> c.seconds = v.coerceIn(10, 3600); "e" -> c.foe = v.coerceIn(0, 5); "c" -> c.challenge = b } }
         return c
     }
     fun saveMode(c: Config) { fun b(v: Boolean) = if (v) 1 else 0
-    sp.edit().putString("mode.${c.mode}", "w=${c.width};g=${b(c.grain)};r=${b(c.rift)};m=${b(c.mirror)};f=${b(c.fade)};o=${b(c.flow)};h=${b(c.noHold)};p=${b(c.touch)};v=${c.gravity.ordinal};s=${c.set.ordinal};n=${c.goal};t=${c.seconds};e=${c.foe};c=${b(c.challenge)}").apply() }
+    sp.edit().putString(key(c.mode, c.set), "w=${c.width};g=${b(c.grain)};r=${b(c.rift)};m=${b(c.mirror)};f=${b(c.fade)};o=${b(c.flow)};h=${b(c.noHold)};p=${b(c.touch)};v=${c.gravity.ordinal};s=${c.set.ordinal};n=${c.goal};t=${c.seconds};e=${c.foe};c=${b(c.challenge)}").apply() }
     /** 조작 느낌 · 미리 보기 · 씨앗을 넣어 시작할 준비 */
-    fun ready(c: Config) = c.copy(seed = System.nanoTime() xor (System.currentTimeMillis() shl 20), previews = previews, das = ticks(das), arr = ticks(arr), softArr = 6)
-    private fun ticks(ms: Int) = (ms * Spec.TPS / 1000f).roundToInt()
+    fun ready(c: Config) = c.copy(seed = System.nanoTime() xor (System.currentTimeMillis() shl 20), previews = previews).also { speeds(it) }
+    fun speeds(c: Config) = c.also { it.das100 = (das * 100).roundToInt(); it.move100 = (mv * 100).roundToInt(); it.soft100 = (sdf * 100).roundToInt() }
 }
 
 class Rec(val value: Double, val score: Long, val lines: Int, val ticks: Int, val whenMs: Long, val replay: String?)
@@ -57,7 +59,7 @@ object Store {
     private fun sub(k: String): JSONObject = d.optJSONObject(k) ?: JSONObject().also { d.put(k, it) }
     private fun low(m: Mode) = m == Mode.Sprint || m == Mode.Versus
     fun value(s: Session): Double = when (s.cfg.mode) { Mode.Sprint, Mode.Survive, Mode.Versus -> s.me.tick.toDouble(); Mode.Four -> s.me.bestStreak.toDouble(); else -> s.me.score.toDouble() }
-    fun counts(s: Session): Boolean = when (s.cfg.mode) { Mode.Sprint -> s.me.phase == Phase.Done; Mode.Versus -> s.winner == 1; Mode.Four -> s.cfg.challenge && s.me.bestStreak > 0; Mode.Survive -> true; Mode.Timed, Mode.Endless, Mode.Quad, Mode.Penta -> s.me.score > 0; else -> false }
+    fun counts(s: Session): Boolean = when (s.cfg.mode) { Mode.Sprint -> s.me.phase == Phase.Done; Mode.Versus -> s.winner == 1 && s.cfg.foe > 0; Mode.Four -> s.cfg.challenge && s.me.bestStreak > 0; Mode.Survive -> true; Mode.Timed, Mode.Endless, Mode.Quad, Mode.Penta -> s.me.score > 0; else -> false }
     fun show(m: Mode, v: Double) = if (low(m) || m == Mode.Survive) time(v.toInt()) else if (m == Mode.Four) I18n.f("{0}번", v.toInt()) else num(v.toLong())
     fun num(v: Long) = String.format(Locale.US, "%,d", v)
     fun time(t: Int): String { val s = t / 240.0; return "${(s / 60).toInt()}:" + String.format(Locale.US, "%05.2f", s % 60) }
@@ -68,7 +70,7 @@ object Store {
     /** 판이 끝남: 통계 + 다시 보기 + 다섯 손가락 안이면 기록. (순위, 파일) */
     fun finish(s: Session): Pair<Int, String?> {
         val g = s.me; val t = sub("total"); fun add(k: String, v: Double) { t.put(k, t.optDouble(k, 0.0) + v) }; fun mx(k: String, v: Double) { t.put(k, maxOf(t.optDouble(k, 0.0), v)) }
-        add("plays", 1.0); add("ticks", g.tick.toDouble()); add("pieces", g.pieces.toDouble()); add("lines", g.halfLines / 2.0); add("melted", g.dissolved.toDouble()); add("echoes", g.echoes.toDouble()); add("skills", g.skills.toDouble()); add("tucks", g.tucks.toDouble()); add("cleans", g.cleans.toDouble()); mx("streak", g.bestStreak.toDouble()); mx("echo", g.bestEcho.toDouble()); if (s.winner == 1) add("wins", 1.0)
+        add("plays", 1.0); add("ticks", g.tick.toDouble()); add("pieces", g.pieces.toDouble()); add("lines", g.halfLines / 2.0); add("melted", g.dissolved.toDouble()); add("echoes", g.echoes.toDouble()); add("skills", g.skills.toDouble()); add("tucks", g.tucks.toDouble()); add("cleans", g.cleans.toDouble()); mx("streak", g.bestStreak.toDouble()); mx("echo", g.bestEcho.toDouble()); if (s.cfg.mode == Mode.Versus) { if (s.cfg.foe == 0) add(if (s.winner == 1) "uwins" else if (s.winner == 2) "uloss" else "udraw", 1.0) else if (s.winner == 1) add("wins", 1.0) }
         var f: String? = "${System.currentTimeMillis()}.snr"; runCatching { File(replays, f!!).outputStream().use { Replay.from(s).save(it) } }.onFailure { f = null }; var rank = 0
         if (counts(s)) {
             val key = s.cfg.key(); val l = top(key).toMutableList(); val v = value(s); val lo = low(s.cfg.mode); var at = l.indexOfFirst { if (lo) v < it.value else v > it.value }; if (at < 0) at = l.size
@@ -76,7 +78,7 @@ object Store {
         }
         val keep = keys.flatMap { top(it) }.mapNotNull { it.replay }.toSet(); replays.listFiles()?.filter { it.name !in keep }?.sortedByDescending { it.name }?.drop(40)?.forEach { it.delete() }; save(); return rank to f
     }
-    fun done(kind: String, i: Int) = sub(kind).has("$i"); fun doneCount(kind: String) = sub(kind).length(); fun markDone(kind: String, i: Int) { sub(kind).put("$i", true); save() }
+    fun done(kind: String, i: Int) = sub(kind).has("$i"); fun doneCount(kind: String) = sub(kind).length(); fun puzzlesDone(f: SetKind) = Data.puzzles.indices.count { Data.puzzles[it].set == f && done("puzzle", it) }; fun markDone(kind: String, i: Int) { sub(kind).put("$i", true); save() }
     fun recent(): List<Pair<String, Replay>> = (replays.listFiles() ?: emptyArray()).sortedByDescending { it.name }.take(40).mapNotNull { f -> runCatching { f.name to f.inputStream().use { Replay.load(it) } }.getOrNull() }
     fun open(name: String) = File(replays, name).inputStream().use { Replay.load(it) }
     fun wipe() { d = JSONObject(); save(); replays.listFiles()?.forEach { it.delete() } }
