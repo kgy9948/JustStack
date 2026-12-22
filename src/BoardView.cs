@@ -1,0 +1,135 @@
+// 판 하나를 그리고, 규칙이 알려 준 일을 효과 · 소리로 바꾼다 (규칙에는 영향을 주지 않음)
+using System;
+using System.Collections.Generic;
+using NowKit;
+using StackNow.Core;
+using C4 = SharpDX.Mathematics.Interop.RawColor4;
+
+namespace StackNow
+{
+    public sealed class BoardView
+    {
+        struct Bit { public float X, Y, Vx, Vy, T, Life, S; public Grain G; public bool Melt; }
+        struct Pop { public string S; public float T, X, Y, Size; public C4 C; public int Slot; }
+        readonly List<Bit> _bits = new List<Bit>(512); readonly List<Pop> _pops = new List<Pop>(); public Game G; public bool Mute, Small, Replay;
+        public float X, Y, Cell, Bw, Bh; float _gap, _shake, _tilt, _fallT = 9, _flash, _warn, _mirror; int _goneAt; float[] _off = new float[0]; public float Time; float _dangerA; public Action<Event> OnEvent;
+
+        public BoardView(Game g) { G = g; _goneAt = g.Gone.Count; }
+        public void SetGame(Game g) { G = g; _goneAt = g.Gone.Count; _fallT = 9; }
+        static string T(string s) => I18n.T(s);
+
+        /// <summary>자리 잡기: 가운데 x · 바닥 y · 칸 크기 (화소에 맞춤)</summary>
+        public void Place(Gfx g, float cx, float bottom, float cell) { Cell = (float)Math.Max(4, Math.Floor(cell * g.S)) / g.S; Bw = Cell * G.W; Bh = Cell * Spec.Visible; X = (float)Math.Round((cx - Bw / 2) * g.S) / g.S; Y = (float)Math.Round(bottom * g.S) / g.S; }
+        float Cx(int x) => X + x * Cell + (_gap == 0 ? 0 : (x < G.W / 2 ? -_gap : _gap)); float Cy(float y) => Y - (y + 1) * Cell;
+
+        void Say(string s, C4 c, float size = 24) { if (Small) return; if (_pops.Count > 5) _pops.RemoveAt(0); int slot = 0; while (_pops.Exists(q => q.Slot == slot)) slot++; _pops.Add(new Pop { S = s, C = c, Size = size, X = X + Bw / 2, Y = Y - Bh * 0.70f + slot * 46, Slot = slot }); }
+
+        public void Events(App a)
+        {
+            var k = a.Skin; void S(Snd s, int n = 0) { if (!Mute) a.Audio.Play(s, n); }
+            for (int i = 0; i < G.Events.Count; i++)
+            {
+                var e = G.Events[i]; OnEvent?.Invoke(e);
+                switch (e.T)
+                {
+                    case Ev.Move: S(Snd.Move); break; case Ev.Rotate: S(Snd.Rotate); break; case Ev.Land: S(Snd.Land); break; case Ev.Lock: S(Snd.Lock); break; case Ev.Hold: S(Snd.Hold); break; case Ev.Slot: S(Snd.Focus); break; case Ev.Deny: S(Snd.Deny); break;
+                    case Ev.Hard: S(Snd.Drop); _shake = Math.Min(1, 0.25f + e.A * 0.03f); break;
+                    case Ev.Wave:
+                        if (_goneAt > G.Gone.Count) _goneAt = 0;
+                        for (; _goneAt < G.Gone.Count; _goneAt++)
+                        {
+                            int v = G.Gone[_goneAt], c = v & 4095; bool m = v >> 16 != 0; int n = Opt.cCalm || Small ? 0 : 2;
+                            _bits.Add(new Bit { X = Cx(c % G.W), Y = Cy(c / G.W), Life = m ? 0.42f : 0.24f, S = 1, G = (Grain)(v >> 12 & 15), Melt = m, T = m ? 0 : -(c % G.W) * 0.006f });
+                            for (int j = 0; j < n && _bits.Count < 700; j++) _bits.Add(new Bit { X = Cx(c % G.W) + Cell * 0.3f, Y = Cy(c / G.W) + Cell * 0.3f, Vx = (float)(_r.NextDouble() - 0.5) * 260, Vy = (float)(-_r.NextDouble() * 220 - 20), Life = 0.45f + (float)_r.NextDouble() * 0.25f, S = 0.24f, G = (Grain)(v >> 12 & 15) });
+                        }
+                        S(Snd.Clear, e.B / 2); if (e.C > 0) S(Snd.Melt); if (e.A > 1) S(Snd.Echo, e.A);
+                        _flash = Opt.cCalm ? 0 : Math.Min(0.5f, 0.12f * e.B + (e.A > 1 ? 0.15f : 0));
+                        if (e.A > 1) Say(I18n.F("울림 {0}", e.A), k.Accent, 30); else if (e.B >= 6) Say(I18n.F("{0}줄 한꺼번에", e.B / 2), k.Text, 26); if (e.C > 0) Say(I18n.F("덩이 녹음 +{0}칸", e.C), k.Grain[2], 21); if (G.Streak >= 2 && e.A == 1) Say(I18n.F("이어 지우기 {0}", G.Streak + 1), k.Sub, 18);
+                        break;
+                    case Ev.Collapse:
+                        if (_off.Length != G.G.Length) _off = new float[G.G.Length]; for (int c = 0; c < _off.Length; c++) _off[c] = G.G[c] != 0 ? G.SrcRow(c) - c / G.W : 0; _fallT = 0; break;
+                    case Ev.Tuck: S(Snd.Tuck); Say(T("끼움 +100"), k.Good, 19); break;
+                    case Ev.Tilt: S(Snd.Water); _tilt = e.A; break; case Ev.Root: S(Snd.Wood); break; case Ev.Crush: S(Snd.Stone); _shake = 1.4f; break; case Ev.Arm: if (e.B == 1) S(Snd.Arm, e.A); else S(Snd.SlotClose); break;
+                    case Ev.RiftWarn: S(Snd.RiftWarn); Say(T("곧 판이 갈라집니다"), k.Bad, 20); break; case Ev.RiftOpen: S(Snd.RiftOpen); _shake = 1.2f; Say(T("갈라짐! 반 줄씩"), k.Bad, 24); break; case Ev.RiftClose: S(Snd.RiftClose); break;
+                    case Ev.SlotOpen: S(Snd.SlotOpen); Say(T("덤 홀드 칸"), k.Good, 20); break; case Ev.SlotClose: S(Snd.SlotClose); break; case Ev.Ripe: S(Snd.Ripe); Say(T("온결이 됐습니다"), k.Grain[4], 19); break; case Ev.BondMade: S(Snd.Bond); break;
+                    case Ev.Rise: S(Snd.Rise); _shake = Math.Max(_shake, 0.4f); break; case Ev.LevelUp: S(Snd.Level); Say(I18n.F("{0}단계", e.A), k.Accent, 26); break; case Ev.Clean: S(Snd.Clean); Say(T("말끔히! +2,000"), k.Good, 30); break;
+                    case Ev.Mirror: S(Snd.Water); _mirror = 1; break; case Ev.Attack: Say(I18n.F("{0}줄 보냄", e.A), k.Bad, 18); break; case Ev.Rest: if (e.B == 1) { S(Snd.SlotOpen); Say(T("쉼 +1"), k.Good, 20); } else S(Snd.Deny); break;
+                }
+            }
+            G.Events.Clear();
+        }
+        static readonly Random _r = new Random();
+
+        public void Draw(App a, float dt)
+        {
+            var g = a.G; var k = a.Skin; var t = a.Tiles; Time += dt; _fallT += dt; _shake *= (float)Math.Exp(-dt * 16); _tilt *= (float)Math.Exp(-dt * 9); _flash *= (float)Math.Exp(-dt * 10); _mirror *= (float)Math.Exp(-dt * 6);
+            float want = G.RiftOn ? Cell * 0.28f : 0; _gap += (want - _gap) * Math.Min(1, dt * 12); if (Math.Abs(_gap - want) < 0.05f) _gap = want;
+            float sh = Opt.cShake, ox = _tilt * 5 * sh, oy = _shake * 7 * sh; g.Offset(ox, oy); int W = G.W; float c = Cell;
+            // ── 그릇: 위가 열린 판. 세로 띠로 열을 구별 ──
+            float top = Y - Bh; float wall = Small ? 3 : 5;
+            for (int p = 0; p < 2; p++) { float x0 = Cx(p * W / 2), w2 = c * W / 2; g.Rect(x0, top, w2, Bh, k.Tray); }
+            for (int x = 1; x < W; x += 2) g.Rect(Cx(x), top, c, Bh, k.Grid);
+            if (!Small) for (int y = 4; y < Spec.Visible; y += 4) { g.Rect(Cx(0) - wall - 5, Cy(y - 1) - 0.5f, 4, 1, k.Sub); }
+            var rim = Gfx.Mix(k.Edge, k.Bad, G.RiftOn ? 0.7f : 0); float lx = Cx(0) - wall, rx = Cx(W - 1) + c; g.Round(lx, top - 6, wall, Bh + 6 + wall, wall / 2, rim); g.Round(rx, top - 6, wall, Bh + 6 + wall, wall / 2, rim); g.Round(lx, Y, Cx(W / 2 - 1) + c - lx + (_gap > 0 ? 0 : 1), wall, wall / 2, rim); g.Round(Cx(W / 2), Y, rx + wall - Cx(W / 2), wall, wall / 2, rim);
+            // 갈라질 금
+            bool warn = !G.RiftOn && G.Cfg.Rift && G.Cfg.GrainOn && G.RiftCount <= Spec.RiftWarn && G.Phase != Phase.Over && W >= 8; _warn += ((warn ? 1 - (G.RiftCount - 1f) / Spec.RiftWarn : 0) - _warn) * Math.Min(1, dt * 8);
+            if (_warn > 0.02f || _gap > 0)
+            {
+                float mx = X + Bw / 2, n = Spec.Visible * (_gap > 0 ? 1 : _warn), px = mx, py = Y; var cc = Gfx.A(k.Bad, _gap > 0 ? 0.55f : 0.9f);
+                for (int i = 1; i <= n; i++) { float qx = mx + ((i * 7919 % 5) - 2) * (_gap > 0 ? _gap * 0.22f : c * 0.09f), qy = Y - i * c; g.Line(px, py, qx, qy, cc, 2); px = qx; py = qy; }
+            }
+            // ── 놓인 칸 ──
+            var cells = G.G; int hTop = Math.Min(Game.H, Spec.Visible + 3); bool over = G.Phase == Phase.Over; float drop = _fallT < 0.11f ? 1 - _fallT / 0.11f : 0; drop *= drop; float beat = Opt.cCalm ? 0 : (float)(0.5 + 0.5 * Math.Sin(Time * 4));
+            for (int y = 0; y < hTop; y++) for (int x = 0; x < W; x++)
+                {
+                    int i = y * W + x; int v = cells[i]; if (v == 0 || G.Mask[i]) continue; float al = y >= Spec.Visible ? 0.55f : 1;
+                    if (G.Cfg.Fade && !over) { float age = (G.Tick - G.Born[i]) / 240f; al *= age < 0.8f ? 1 : Math.Max(0, 1 - (age - 0.8f) * 2.5f); if (al <= 0) continue; }
+                    int m = 0; if (x > 0 && Join(i, i - 1) && (x != W / 2 || _gap == 0)) m |= 1; if (x < W - 1 && Join(i, i + 1) && (x != W / 2 - 1 || _gap == 0)) m |= 2; if (y < Game.H - 1 && Join(i, i + W)) m |= 4; if (y > 0 && Join(i, i - W)) m |= 8;
+                    float off = drop > 0 && i < _off.Length ? _off[i] * drop : 0; if (_mirror > 0.02f) al *= 1 - _mirror * 0.7f;
+                    float sx = Cx(x), sy = Cy(y + off); t.Draw(g, sx, sy, c, (Grain)v, m, G.Bond[i], al); if (G.Bond[i] && beat > 0 && !Small) g.Rect(sx, sy, c, c, new C4(1, 1, 1, 0.10f * beat * al));
+                    if (over) g.Rect(sx, sy, c, c, Gfx.A(k.Tray, 0.45f));
+                }
+            // ── 떨어지는 조각 ──
+            if (G.HasPiece && G.Phase == Phase.Play)
+            {
+                var cs = Spec.Cells[G.Cur.Shape][G.R]; int gy = G.GhostY(); int sink = G.CrushArmed ? G.CrushSink() : 0;
+                if (Opt.cGhost || sink > 0 || G.RootArmed)
+                {
+                    foreach (var p in cs)
+                    {
+                        int m = Tiles.Near(cs, p); float sx = Cx(G.X + p.X), sy = Cy(gy + p.Y - sink); var gc = k.Grain[(int)G.Cur.Grain]; if (gy + p.Y - sink >= hTop) continue;
+                        g.Rect(sx, sy, c, c, Gfx.A(gc, sink > 0 ? 0.36f : 0.16f)); float w = 1.6f; var ec = Gfx.A(gc, 0.85f); if ((m & 1) == 0) g.Rect(sx, sy, w, c, ec); if ((m & 2) == 0) g.Rect(sx + c - w, sy, w, c, ec); if ((m & 4) == 0) g.Rect(sx, sy, c, w, ec); if ((m & 8) == 0) g.Rect(sx, sy + c - w, c, w, ec);
+                        if (G.RootArmed) for (int q = 1; q <= Spec.RootDepth; q++) { int ry = gy - sink + p.Y - q; if (ry < 0 || G.Filled(G.X + p.X, ry) || Has(cs, p.X, p.Y - q)) break; g.Rect(Cx(G.X + p.X) + c * 0.2f, Cy(ry), c * 0.6f, c, Gfx.A(k.Grain[2], 0.45f)); }
+                    }
+                }
+                float part = Opt.cSmooth ? G.FallPart : 0; float lk = G.Grounded && G.Cfg.Gravity != GravityKind.None ? Math.Min(1, G.LockLeft / (float)Spec.LockTicks(G.Level)) : 0;
+                foreach (var p in cs) { float sx = Cx(G.X + p.X), sy = Cy(G.Y + p.Y - part); t.Draw(g, sx, sy, c, G.Cur.Grain, Tiles.Near(cs, p), false); if (lk > 0) g.Rect(sx, sy, c, c, new C4(1, 1, 1, lk * 0.32f)); }
+                if (G.RootArmed || G.CrushArmed) { var ac = k.Grain[G.CrushArmed ? 3 : 2]; float r = c * (0.12f + 0.04f * beat); foreach (var p in cs) g.Dot(Cx(G.X + p.X) + c / 2, Cy(G.Y + p.Y - part) + c / 2, r * 1.4f, new C4(1, 1, 1, 0.9f)); foreach (var p in cs) g.Dot(Cx(G.X + p.X) + c / 2, Cy(G.Y + p.Y - part) + c / 2, r, ac); }
+            }
+            // ── 사라지는 칸 · 조각 ──
+            for (int i = _bits.Count - 1; i >= 0; i--)
+            {
+                var b = _bits[i]; b.T += dt; if (b.T >= b.Life) { _bits.RemoveAt(i); continue; }
+                b.X += b.Vx * dt; b.Y += b.Vy * dt; if (b.S < 1) b.Vy += 900 * dt; _bits[i] = b; float q = Math.Max(0, b.T / b.Life), s = c * b.S;
+                if (b.S < 1) g.Round(b.X, b.Y, s, s, s * 0.3f, Gfx.A(k.Grain[(int)b.G], 1 - q)); else if (b.Melt) { float h = c * (1 - q * 0.55f); g.Round(b.X + c * q * 0.12f, b.Y + (c - h) + c * q * 0.8f, c * (1 - q * 0.24f), h, c * 0.3f, Gfx.A(k.Grain[(int)b.G], (1 - q) * 0.95f)); } else { float z = 1 - q; g.Rect(b.X, b.Y + c * (1 - z) / 2, c, c * z, Gfx.Mix(k.Grain[(int)b.G], new C4(1, 1, 1, 1), Opt.cCalm ? 0.1f : 0.55f * (1 - q))); }
+            }
+            if (_flash > 0.01f) g.Rect(X - _gap, top, Bw + _gap * 2, Bh, new C4(1, 1, 1, _flash * 0.35f));
+            // 위험: 높이 쌓이면 위쪽이 붉어짐
+            int tr = G.TopRow(); float dg = tr >= 16 && !over ? (tr - 15) / 7f : 0; _dangerA += (Math.Min(1, dg) - _dangerA) * Math.Min(1, dt * 4); if (_dangerA > 0.01f) for (int i = 0; i < 6; i++) g.Rect(X - _gap, top + i * 9, Bw + _gap * 2, 9, Gfx.A(k.Bad, _dangerA * 0.32f * (1 - i / 6f)));
+            // 올 줄
+            int inc = 0; foreach (int v in G.Incoming) inc += v; if (inc > 0) { float h = Math.Min(inc, Spec.Visible) * c; g.Round(rx + wall + 4, Y - h, Small ? 4 : 7, h, 3, k.Bad); }
+            for (int i = _pops.Count - 1; i >= 0; i--)
+            {
+                var p = _pops[i]; p.T += dt; _pops[i] = p; if (p.T > 1.15f) { _pops.RemoveAt(i); continue; }
+                float al = Math.Min(1, p.T * 12) * Math.Min(1, (1.15f - p.T) * 4), yy = p.Y - p.T * 22, sz = p.Size * (p.T < 0.09f && !Opt.cCalm ? 0.8f + p.T * 2.2f : 1); float mw = g.Measure(p.S, p.Size, 800) + 22; g.Round(p.X - mw / 2, yy - p.Size * 0.78f, mw, p.Size * 1.56f, p.Size * 0.5f, Gfx.A(k.Bg, al * 0.82f)); g.Text(p.S, p.X, yy, sz, Gfx.A(p.C, al), Al.Center, 800);
+            }
+            g.Offset(0, 0);
+        }
+        static bool Has(Pt[] cs, int x, int y) { foreach (var p in cs) if (p.X == x && p.Y == y) return true; return false; }
+        bool Join(int i, int j)
+        {
+            if (G.G[j] == 0 || G.Mask[j]) return false; if (G.Id[i] != 0 && G.Id[i] == G.Id[j] && G.G[i] == G.G[j]) return true;
+            return G.Bond[i] && G.Bond[j] && (G.G[i] == G.G[j] || G.G[i] == 4 || G.G[j] == 4);
+        }
+    }
+}

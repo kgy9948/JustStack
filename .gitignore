@@ -1,0 +1,15 @@
+# build output
+bin/
+obj/
+out/
+*.user
+.vs/
+tests/bin/
+tests/obj/
+out/
+signing/
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
+android/local.properties

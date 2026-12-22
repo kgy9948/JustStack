@@ -1,0 +1,106 @@
+// 한 판: 내 판 (+ 상대 판) + 입력 기록. 씨앗 · 규칙 · 입력 기록만으로 똑같이 다시 만들 수 있다
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+
+namespace StackNow.Core
+{
+    public struct Key3 { public int Tick; public byte Code; public ushort Arg; }     // Code = Act | (누름 ? 0x80 : 0) · 문지르기는 0x20 시작 / 0x21 끌기 / 0x22 떼기 + 칸(Arg)
+
+    public sealed class Session
+    {
+        public readonly Config Cfg; public Game Me, Foe; public Bot Bot;
+        public readonly List<Key3> Log = new List<Key3>(4096); public bool Recording = true;
+        public int Winner;                                          // 0 아직 · 1 나 · 2 상대
+
+        public Session(Config c)
+        {
+            Cfg = c; Me = new Game(c);
+            if (c.Mode == Mode.Versus)
+            {
+                var f = c.Clone(); f.Seed = c.Seed ^ 0x77UL; f.Fade = false;
+                Foe = new Game(f); Bot = new Bot(c.Foe, c.Seed); Foe.Begin();
+            }
+            Me.Begin();
+        }
+        public bool Ended => Me.Phase >= Phase.Over || Winner != 0;
+
+        public void Press(Act a) { if (Ended) return; if (Recording) Log.Add(new Key3 { Tick = Me.Tick, Code = (byte)((int)a | 0x80) }); Me.Press(a); }
+        public void Release(Act a) { if (Ended) return; if (Recording) Log.Add(new Key3 { Tick = Me.Tick, Code = (byte)a }); Me.Release(a); }
+
+        /// <summary>문지르기: 0 시작 · 1 끌기 · 2 떼기</summary>
+        public bool Rub(int kind, int cell) { if (Ended) return false; if (Recording) Log.Add(new Key3 { Tick = Me.Tick, Code = (byte)(0x20 | kind), Arg = (ushort)cell }); if (kind == 0) return Me.RubStart(cell); if (kind == 1) return Me.RubTo(cell); Me.RubEnd(); return true; }
+
+        public void Step()
+        {
+            if (Ended) return;
+            Me.Step();
+            if (Foe != null)
+            {
+                Foe.Step(); Bot.Step(Foe);
+                if (Me.OutAttack > 0) { Foe.Incoming.Add(Me.OutAttack); Me.OutAttack = 0; }
+                if (Foe.OutAttack > 0) { Me.Incoming.Add(Foe.OutAttack); Foe.OutAttack = 0; }
+                if (Me.Phase == Phase.Over) Winner = 2; else if (Foe.Phase == Phase.Over) Winner = 1;
+            }
+        }
+    }
+
+    /// <summary>다시 보기 파일: 설정 · 입력 기록 · 결과(맞는지 확인용). gzip</summary>
+    public sealed class Replay
+    {
+        const int Ver = 1;
+        public Config Cfg; public List<Key3> Log; public DateTime When; public long Score; public int Lines, Ticks; public ulong Hash; public int Winner;
+
+        public static Replay From(Session s) => new Replay { Cfg = s.Cfg.Clone(), Log = new List<Key3>(s.Log), When = DateTime.Now, Score = s.Me.Score, Lines = s.Me.Lines, Ticks = s.Me.Tick, Hash = s.Me.Hash(), Winner = s.Winner };
+
+        public void Save(string path)
+        {
+            using (var f = File.Create(path)) using (var z = new GZipStream(f, CompressionLevel.Optimal)) using (var w = new BinaryWriter(z))
+            {
+                w.Write("SNRP"); w.Write(Ver); var c = Cfg;
+                w.Write((int)c.Mode); w.Write(c.Seed); w.Write(c.Width); w.Write(c.GrainOn); w.Write(c.Rift); w.Write(c.Mirror); w.Write(c.Fade); w.Write(c.Flow); w.Write(c.NoHold); w.Write(c.Touch);
+                w.Write((int)c.Gravity); w.Write((int)c.Set); w.Write(c.Previews); w.Write(c.Goal); w.Write(c.Seconds); w.Write(c.Foe); w.Write(c.Index); w.Write(c.Challenge); w.Write(c.Das); w.Write(c.Arr); w.Write(c.SoftArr);
+                w.Write(When.ToBinary()); w.Write(Score); w.Write(Lines); w.Write(Ticks); w.Write(Hash); w.Write(Winner); w.Write(Log.Count);
+                int t = 0; foreach (var k in Log) { int d = k.Tick - t; t = k.Tick; while (d >= 0x80) { w.Write((byte)(d | 0x80)); d >>= 7; } w.Write((byte)d); w.Write(k.Code); if ((k.Code & 0xE0) == 0x20) w.Write(k.Arg); }
+            }
+        }
+        public static Replay Load(string path, bool headOnly = false)
+        {
+            using (var f = File.OpenRead(path)) using (var z = new GZipStream(f, CompressionMode.Decompress)) using (var r = new BinaryReader(z))
+            {
+                if (r.ReadString() != "SNRP" || r.ReadInt32() != Ver) throw new InvalidDataException("StackNow replay");
+                var c = new Config();
+                c.Mode = (Mode)r.ReadInt32(); c.Seed = r.ReadUInt64(); c.Width = r.ReadInt32(); c.GrainOn = r.ReadBoolean(); c.Rift = r.ReadBoolean(); c.Mirror = r.ReadBoolean(); c.Fade = r.ReadBoolean(); c.Flow = r.ReadBoolean(); c.NoHold = r.ReadBoolean(); c.Touch = r.ReadBoolean();
+                c.Gravity = (GravityKind)r.ReadInt32(); c.Set = (SetKind)r.ReadInt32(); c.Previews = r.ReadInt32(); c.Goal = r.ReadInt32(); c.Seconds = r.ReadInt32(); c.Foe = r.ReadInt32(); c.Index = r.ReadInt32(); c.Challenge = r.ReadBoolean(); c.Das = r.ReadInt32(); c.Arr = r.ReadInt32(); c.SoftArr = r.ReadInt32();
+                if (c.Width < 4 || c.Width > 16) throw new InvalidDataException("StackNow replay");
+                var p = new Replay { Cfg = c, When = DateTime.FromBinary(r.ReadInt64()), Score = r.ReadInt64(), Lines = r.ReadInt32(), Ticks = r.ReadInt32(), Hash = r.ReadUInt64(), Winner = r.ReadInt32() };
+                int n = r.ReadInt32(); p.Log = new List<Key3>(headOnly ? 0 : Math.Min(n, 1 << 20)); if (headOnly) return p;
+                int t = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    int d = 0, s = 0; byte b; do { b = r.ReadByte(); d |= (b & 0x7f) << s; s += 7; } while (b >= 0x80);
+                    t += d; byte code = r.ReadByte(); bool rub = (code & 0xE0) == 0x20; if (rub ? code > 0x22 : (code & 0x7f) > 13) throw new InvalidDataException("StackNow replay");
+                    p.Log.Add(new Key3 { Tick = t, Code = code, Arg = rub ? r.ReadUInt16() : (ushort)0 });
+                }
+                return p;
+            }
+        }
+    }
+
+    /// <summary>다시 보기 돌리기</summary>
+    public sealed class Player
+    {
+        public readonly Replay R; public Session S; int _i;
+        public Player(Replay r) { R = r; Restart(); }
+        public void Restart() { S = new Session(R.Cfg.Clone()) { Recording = false }; _i = 0; }
+        public bool Ended => S.Ended || (S.Me.Tick >= R.Ticks && _i >= R.Log.Count);
+        public void Step()
+        {
+            while (_i < R.Log.Count && R.Log[_i].Tick <= S.Me.Tick) { var k = R.Log[_i++]; if ((k.Code & 0xE0) == 0x20) S.Rub(k.Code & 3, k.Arg); else if ((k.Code & 0x80) != 0) S.Press((Act)(k.Code & 0x7f)); else S.Release((Act)k.Code); }
+            if (S.Me.Tick < R.Ticks) S.Step();
+        }
+        public void SeekTo(int tick) { if (tick < S.Me.Tick) Restart(); while (!Ended && S.Me.Tick < tick) { Step(); S.Me.Events.Clear(); S.Foe?.Events.Clear(); } }
+        public bool Matches { get { while (!Ended) Step(); return S.Me.Score == R.Score && S.Me.Hash() == R.Hash; } }
+    }
+}
