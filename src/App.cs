@@ -29,6 +29,8 @@ namespace StackNow
 
         public App()
         {
+            NowBoot.Load = () => Kit.GetBool("boot.anim", true); NowBoot.Save = v => Kit.Set("boot.anim", v);
+            Shown += (s, e) => { if (!Hidden) NowBoot.Play(this, null, true, Skin.Dark ? System.Drawing.Color.FromArgb(0x14, 0x17, 0x1B) : System.Drawing.Color.FromArgb(0xF3, 0xF0, 0xE9)); };
             I = this; Text = "StackNow"; AutoScaleMode = AutoScaleMode.None; BackColor = Kit.SystemDark ? System.Drawing.Color.FromArgb(0x14, 0x17, 0x1B) : System.Drawing.Color.FromArgb(0xF3, 0xF0, 0xE9); SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true); SetStyle(ControlStyles.OptimizedDoubleBuffer, false);
             try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Kit.ExePath); } catch { }
             float d = DeviceDpi / 96f; var wa = System.Windows.Forms.Screen.FromPoint(Cursor.Position).WorkingArea; MinimumSize = new System.Drawing.Size((int)(800 * d), (int)(520 * d));
