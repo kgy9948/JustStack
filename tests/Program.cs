@@ -15,19 +15,32 @@ namespace StackNow.Tests
         internal static void Check(bool c, string what) { lock (L) { if (c) _ok++; else { _fail++; Console.WriteLine("  ✗ " + what); } } }
         internal static void Eq(object a, object b, string what) => Check(Equals(a, b), what + ": " + a + " ≠ " + b);
 
+        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern int timeBeginPeriod(int ms);
         static int Main(string[] a)
         {
-            Console.OutputEncoding = System.Text.Encoding.UTF8;
+            Console.OutputEncoding = System.Text.Encoding.UTF8; timeBeginPeriod(1);
             if (a.Length > 0 && a[0] == "none") return 0;
             if (a.Length > 0 && a[0] == "sim") { Sim.Run(a); return 0; }
+            if (a.Length > 0 && a[0] == "nethost") { using (var h = new NetHost("PC", SetKind.Full, int.Parse(a[1]), true)) { Console.WriteLine("port " + h.Port); for (int i = 0; i < 6000 && h.Link == null; i++) System.Threading.Thread.Sleep(5); if (h.Link == null) return 3; Console.WriteLine(NetPlay(h.Link, 5, 3)); } return 0; }
+            if (a.Length > 0 && a[0] == "lost")
+            {
+                foreach (var f in Directory.GetFiles(a[1], "*.snr"))
+                {
+                    var r = Replay.Load(f); var p = new Player(r); int i = 0, inClear = 0, taps = 0, lost = 0, clearTicks = 0; var down = new int[32]; var dc = new bool[32];
+                    while (!p.Ended) { bool cl = p.S.Me.Phase == Phase.Clearing; if (cl) clearTicks++; while (i < r.Log.Count && r.Log[i].Tick <= p.S.Me.Tick) { var k = r.Log[i++]; int c = k.Code & 31; if ((k.Code & 0x80) != 0) { if (c != 2) taps++; dc[c] = cl; if (cl && c != 2) inClear++; } else if (dc[c] && cl && (c < 2 || c == 3)) lost++; else if (dc[c] && c == 3) lost++; } p.Step(); p.S.Me.Events.Clear(); }
+                    Console.WriteLine($"{Path.GetFileName(f)}: 누름 {taps}, 지워지는 동안 누름 {inClear}, 그중 사라진 이동·바로내리기 {lost}, 지워지는 시간 합 {clearTicks / 240.0:0.0}초 / {r.Ticks / 240.0:0.0}초");
+                }
+                return 0;
+            }
             if (a.Length > 0 && a[0] == "vectors") { Vectors(a[1]); return 0; }
             if (a.Length > 0 && a[0] == "puzzles") { PuzzleGen.Run(a); return 0; }
             var tests = new Dictionary<string, Action>
             {
                 { "규격", SpecTest }, { "가방", BagTest }, { "회전 · 밀어내기", RotateTest }, { "이동 · 반복 입력", MoveTest }, { "내려오기 · 버티기", LockTest }, { "줄 지우기 · 점수", LineTest },
                 { "홀드 · 묵힘 · 덤 칸", HoldTest }, { "덩이 · 녹음", BondTest }, { "울림", EchoTest }, { "능력", SkillTest }, { "갈라짐", RiftTest }, { "네 칸 너비", FourTest },
-                { "변형", VariantTest }, { "생존 · 대전", RiseTest }, { "같은 씨앗 · 다시 보기", ReplayTest }, { "되돌리기(복제)", CloneTest }, { "마구 누르기", FuzzTest }, { "손끝 (폰)", TouchTest }, { "퍼즐 답", PuzzleGen.Test }, 
+                { "변형", VariantTest }, { "생존 · 대전", RiseTest }, { "같은 씨앗 · 다시 보기", ReplayTest }, { "되돌리기(복제)", CloneTest }, { "마구 누르기", FuzzTest }, { "손끝 (폰)", TouchTest }, { "속도 · 규칙 2", SpeedTest }, { "사람 대전 (네트워크)", NetTest }, { "퍼즐 답", PuzzleGen.Test }, 
             };
+            if (a.Length > 1 && a[0] == "only") foreach (var k in tests.Keys.Where(k => !k.Contains(a[1])).ToList()) tests.Remove(k);
             var sw = Stopwatch.StartNew();
             Parallel.ForEach(tests, new ParallelOptions { MaxDegreeOfParallelism = 4 }, t => { try { t.Value(); } catch (Exception e) { Check(false, t.Key + ": " + e); } });
             Console.WriteLine($"{(_fail == 0 ? "통과" : "실패")}: {_ok} 확인 통과, {_fail} 실패 · 묶음 {tests.Count} · {sw.ElapsedMilliseconds} ms");
@@ -59,9 +72,9 @@ namespace StackNow.Tests
         static void SpecTest()
         {
             Eq(Spec.Cells.Take(Spec.Base).Sum(s => s[0].Length), 48, "한 가방 = 48칸 (12칸 네 줄)");
-            Eq(Spec.Count, 28, "조각 28종"); Check(Spec.Names.Length == Spec.Count, "이름 수");
+            Eq(Spec.Count, 88, "조각 88종"); Check(Spec.Names.Length == Spec.Six0, "이름 수"); Eq(Enumerable.Range(0, Spec.Count).Count(s => Spec.Cells[s][0].Length == 6), 60, "여섯 칸 조각 예순 가지");
             Eq(Enumerable.Range(0, Spec.Count).Count(s => Spec.Cells[s][0].Length == 4), 7, "네 칸 조각 일곱 가지"); Eq(Enumerable.Range(0, Spec.Count).Count(s => Spec.Cells[s][0].Length == 5), 18, "다섯 칸 조각 열여덟 가지");
-            for (int s = 0; s < Spec.Count; s++) { var c = Spec.Cells[s][0]; var got = new HashSet<int> { 0 }; for (int k = 0; k < 5; k++) for (int i = 0; i < c.Length; i++) if (got.Any(j => Math.Abs(c[j].X - c[i].X) + Math.Abs(c[j].Y - c[i].Y) == 1)) got.Add(i); Eq(got.Count, c.Length, "이어진 모양 " + s); }
+            for (int s = 0; s < Spec.Count; s++) { var c = Spec.Cells[s][0]; var got = new HashSet<int> { 0 }; for (int k = 0; k < 6; k++) for (int i = 0; i < c.Length; i++) if (got.Any(j => Math.Abs(c[j].X - c[i].X) + Math.Abs(c[j].Y - c[i].Y) == 1)) got.Add(i); Eq(got.Count, c.Length, "이어진 모양 " + s); }
             for (int s = 0; s < Spec.Count; s++) for (int r = 0; r < 4; r++)
                 {
                     var c = Spec.Cells[s][r]; Check(c.All(p => p.X >= 0 && p.Y >= 0 && p.X < Spec.Box[s] && p.Y < Spec.Box[s]), "상자 안 " + s + r);
@@ -110,14 +123,54 @@ namespace StackNow.Tests
 
         static void MoveTest()
         {
-            var g = Make(null, "Ow Ow", c => { c.Das = 36; c.Arr = 6; }); int x = g.X; g.Press(Act.Right); Eq(g.X, x + 1, "누르자마자 한 칸");
+            var g = Make(null, "Ow Ow", c => { c.Das100 = 15000; c.Move100 = 4000; }); int x = g.X; g.Press(Act.Right); Eq(g.X, x + 1, "누르자마자 한 칸");
             for (int i = 0; i < 35; i++) g.Step(); Eq(g.X, x + 1, "반복 전"); g.Step(); Eq(g.X, x + 2, "반복 시작");
             for (int i = 0; i < 6; i++) g.Step(); Eq(g.X, x + 3, "반복 속도");
-            g = Make(null, "Ow Ow", c => { c.Das = 24; c.Arr = 0; }); g.Press(Act.Left); for (int i = 0; i < 24; i++) g.Step(); Eq(g.X, 0, "즉시 반복은 벽까지");
+            g = Make(null, "Ow Ow", c => { c.Das100 = 10000; c.Move100 = 0; }); g.Press(Act.Left); for (int i = 0; i < 24; i++) g.Step(); Eq(g.X, 0, "즉시 반복은 벽까지");
             g.Press(Act.Right); for (int i = 0; i < 24; i++) g.Step(); Eq(g.X, 10, "나중에 누른 쪽이 이김");
             g.Release(Act.Right); for (int i = 0; i < 24; i++) g.Step(); Eq(g.X, 0, "떼면 남은 쪽으로");
         }
 
+        /// <summary>규칙 2: 소수점 속도가 실제로 그 속도로 나오는지 · 지우는 동안 멈추지 않는지</summary>
+        static void SpeedTest()
+        {
+            foreach (int mv in new[] { 1250, 3370, 3380, 12345 })
+            {
+                var g = Make(null, "2w 2w", c => { c.Width = 16; c.Das100 = 10000; c.Move100 = mv; }); g.Press(Act.Left); g.Release(Act.Left); while (g.X > -1 && g.Fits(g.Cur.Shape, g.R, g.X - 1, g.Y)) Tap(g, Act.Left); int x0 = g.X, t = 0; g.Press(Act.Right); int x1 = g.X; Eq(x1, x0 + 1, "누르면 바로 한 칸");
+                while (g.X == x1) { g.Step(); t++; } Check(Math.Abs(t - 24) <= 1, "반복 시작 100 ms: " + t); int n = 0, x2 = g.X; while (g.X < x2 + 10) { g.Step(); n++; } double v = 10 * 240.0 / n; Check(Math.Abs(v - mv / 100.0) / (mv / 100.0) < 0.06, $"이동 속도 {mv / 100.0}: {v:0.00}");
+            }
+            foreach (int sp in new[] { 730, 2050, 6600 }) { var g = Make(null, "2w 2w", c => c.Soft100 = sp); int y0 = g.Y; g.Press(Act.Soft); int n = 0; while (g.Y > y0 - 1) { g.Step(); n++; } Check(n <= 1, "누르면 바로 한 줄"); n = 0; while (g.Y > y0 - 19) { g.Step(); n++; } double v = 18 * 240.0 / n; Check(Math.Abs(v - sp / 100.0) / (sp / 100.0) < 0.04, $"소프트 드롭 {sp / 100.0}: {v:0.00}"); }
+            { var a = Make(null, "2w 2w", c => { c.Move100 = 0; c.Soft100 = 0; c.Das100 = 5000; }); a.Press(Act.Right); for (int i = 0; i < 13; i++) a.Step(); Check(!a.Fits(a.Cur.Shape, a.R, a.X + 1, a.Y), "즉시 이동"); a.Press(Act.Soft); a.Step(); Eq(a.Y, a.GhostY(), "즉시 내리기"); }
+            { var c = Make("wtswtswtswt.", "2w Ow Os 2t", x => x.Rift = false); Drop(c, 1, 11); Check(c.Phase == Phase.Play && c.HasPiece, "줄만 지울 때는 멈추지 않음"); }
+            { var c = Make("wwwwwwwwwww.", "2w Ow Os 2t"); c.Press(Act.Cw); c.Release(Act.Cw); while (c.X < 11 && c.Fits(c.Cur.Shape, c.R, c.X + 1, c.Y)) Tap(c, Act.Right); c.HardDrop(); if (c.Phase == Phase.Clearing) { int mid = 0; Tap(c, Act.Left); Tap(c, Act.Left); while (c.Phase == Phase.Clearing) { c.Step(); mid++; } Check(mid <= 24, "녹는 동안 짧게: " + mid); Check(c.X <= (12 - 2) / 2 - 1, "지우는 동안 누른 이동이 다음 조각에: " + c.X); } }
+            // 옛 다시 보기(규칙 1)도 그대로 재생
+            string old = Path.Combine("android", "app", "src", "test", "resources", "snr"); if (Directory.Exists(old)) foreach (var f in Directory.GetFiles(old, "*.snr")) Check(new Player(Replay.Load(f)).Matches, "다시 보기 " + Path.GetFileName(f));
+        }
+        /// <summary>한쪽 끝: 컴퓨터가 두며 판마다 승부 · 상대 판과의 일치를 확인. 시간은 실제보다 빠르게</summary>
+        static string NetPlay(NetLink l, int skill, int games)
+        {
+            var o = new List<string>(); var m = new NetMatch(l); var my = new Config { Das100 = 9000 + skill * 111, Move100 = 5550, Soft100 = 7000 }; var rnd = new Random(skill);
+            for (int k = 0; k < games; k++)
+            {
+                if (l.Host) m.Open(new Config { Mode = Mode.Versus, Foe = 0, Seed = (ulong)(k * 77 + 5), Set = (SetKind)new[] { 0, 5, 6 }[k % 3], Width = 12 }, my); else { int w = 0; while (!m.Pump(my) && w++ < 4000) { l.Flush(); System.Threading.Thread.Sleep(2); } if (m.S == null) return "시작 못 함"; }
+                var s = m.S; var b = new Bot(skill, (ulong)k) { PaceTicks = skill > 3 ? 40 : 90, Press = s.Press, Release = s.Release }; int n = 0;
+                while (s.Winner == 0 && n++ < 3000) { for (int i = 0; i < 160 && !s.Ended; i++) { b.Step(s.Me); if (rnd.Next(600) == 0) { s.Press(Act.Left); } if (rnd.Next(300) == 0) s.Release(Act.Left); s.Step(); s.Me.Events.Clear(); } m.Pump(my); s.Foe.Events.Clear(); l.Flush(); System.Threading.Thread.Sleep(1); if (Environment.GetEnvironmentVariable("SN_NET") != null && n % 100 == 0) Console.WriteLine($"{l.Host} 판{k} n{n} 나 {s.Me.Tick} {s.Me.Phase} 상대 {s.Foe.Tick} {s.Foe.Phase} 살아있음 {l.Alive} {l.Error} 조용 {l.Silence}"); if (s.Me.Tick > 240 * 40 && !s.Ended && !l.Host) s.GiveUp(); }
+                for (int i = 0; i < 500 && m.Same == null; i++) { if (s.Winner != 0 && s.Me.Phase < Phase.Over) { for (int j = 0; j < 1; j++) { } l.Hash(s.Me.Hash()); break; } m.Pump(my); l.Flush(); System.Threading.Thread.Sleep(2); }
+                o.Add($"승자 {s.Winner} 같음 {m.Same?.ToString() ?? "-"} 받은줄 {s.Log.Count(x => x.Code == 0x24)}"); var r = Replay.From(s); o[k] += " 다시보기 " + (s.Me.Phase >= Phase.Over ? new Player(r).Matches.ToString() : "-");
+                m.Ready(); for (int i = 0; i < 15000 && !m.FoeReady && l.Alive; i++) { m.Pump(my); l.Flush(); System.Threading.Thread.Sleep(2); }
+            }
+            System.Threading.Thread.Sleep(100); return string.Join(" / ", o);
+        }
+        static void NetTest()
+        {
+            using (var h = new NetHost("방 주인", SetKind.Five, 0, true)) using (var f = new NetFinder(true))
+            {
+                for (int i = 0; i < 300 && !f.Rooms.Any(r => r.At.Port == h.Port); i++) System.Threading.Thread.Sleep(10); var room = f.Rooms.FirstOrDefault(r => r.At.Port == h.Port); Check(room != null && room.Name == "방 주인" && room.Set == SetKind.Five, "방 찾기");
+                string a = null, b = null; var t = new System.Threading.Thread(() => { try { using (var l = NetLink.Join(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, h.Port), "손님")) b = NetPlay(l, 2, 3); } catch (Exception e) { b = e.ToString(); } }); t.Start();
+                for (int i = 0; i < 500 && h.Link == null; i++) System.Threading.Thread.Sleep(10); Check(h.Link != null && h.Link.Peer == "손님", "들어오기"); if (h.Link == null) return; a = NetPlay(h.Link, 4, 3); t.Join(20000); Console.WriteLine("    주인: " + a + "\n    손님: " + b);
+                Check(!a.Contains("False") && !b.Contains("False") && (a + b).Contains("같음 True"), "두 쪽의 판이 끝까지 같음"); var wa = a.Split('/').Select(x => x.Trim()[3]).ToArray(); var wb = b.Split('/').Select(x => x.Trim()[3]).ToArray(); for (int i = 0; i < 3; i++) Check((wa[i] == '1' && wb[i] == '2') || (wa[i] == '2' && wb[i] == '1') || (wa[i] == '3' && wb[i] == '3'), "승패가 두 쪽에서 맞음 " + wa[i] + wb[i]); h.Link.Dispose();
+            }
+        }
         static void LockTest()
         {
             var g = Make(null, null, c => c.Gravity = GravityKind.Normal); int y = g.Y; for (int i = 0; i < Spec.FallTicks(1); i++) g.Step(); Eq(g.Y, y - 1, "1단계 한 칸");
@@ -221,11 +274,18 @@ namespace StackNow.Tests
                 var q = new Game(new Config { Set = k, Seed = 9 }); q.FillQueue(180); Check(q.Queue.All(p => Spec.Cells[p.Shape][0].Length == cells), k + ": 칸 수"); int bag = Spec.Bags[(int)k].Length;
                 for (int b = 0; b + bag <= 180; b += bag) Eq(q.Queue.Skip(b).Take(bag).Select(p => p.Shape).Distinct().Count(), n, k + ": 가방마다 모든 모양");
             }
-            Eq(Config.For(Mode.Quad).Set, SetKind.Four, "4칸 모드"); Eq(Config.For(Mode.Penta).Set, SetKind.Five, "5칸 모드"); Check(!Config.SetOk(Mode.Four, SetKind.Five) && !Config.SetOk(Mode.Penta, SetKind.Full) && Config.SetOk(Mode.Quad, SetKind.Zig), "모드에 맞는 가방만");
+            Eq(Config.For(Mode.Quad).Set, SetKind.Four, "4칸 모드"); Eq(Config.For(Mode.Penta).Set, SetKind.Five, "5칸 모드"); Check(Config.SetOk(Mode.Four, SetKind.Five) && !Config.SetOk(Mode.Penta, SetKind.Full) && Config.SetOk(Mode.Quad, SetKind.Zig), "모드에 맞는 가방만");
             {
                 var five = new Game(Config.For(Mode.Penta)); five.Begin();   // 긴 장대: 양쪽 벽에서 세우고 눕히기
                 foreach (var side in new[] { Act.Left, Act.Right }) { five.SetPiece(new Piece(14, Grain.Wood)); Tap(five, Act.Cw); for (int i = 0; i < 12; i++) Tap(five, side); Tap(five, Act.Cw); Eq(five.R, 2, "벽에서 긴 장대 눕히기"); Check(Spec.Cells[14][2].All(p => five.X + p.X >= 0 && five.X + p.X < 12), "판 안"); }
                 for (int s = 0; s < Spec.Count; s++) { five.SetPiece(new Piece(s, Grain.Wood)); int x = five.X, y = five.Y; for (int i = 0; i < 4; i++) Tap(five, Act.Cw); Check(five.R == 0 && five.X == x && five.Y == y, "네 번 돌면 제자리 " + s); }
+            }
+            {
+                // Htacks: 한 가방 = 기본 12종 + 여섯 칸 8개 = 96칸, 여섯 칸은 60가지가 다 나온 뒤에야 되풀이
+                var six = new Game(new Config { Set = SetKind.Six, Seed = 4 }); six.FillQueue(20 * 15); var h = six.Queue.Take(300).Where(p => p.Shape >= Spec.Six0).Select(p => p.Shape).ToList(); Eq(h.Take(56).Distinct().Count(), 56, "여섯 칸 60가지가 고루");
+                for (int b = 0; b < 15; b++) { var bag = six.Queue.Skip(b * 20).Take(20).ToList(); Eq(bag.Sum(p => Spec.Cells[p.Shape][0].Length), 96, "한 가방 96칸"); Eq(bag.Count(p => p.Shape < 12), 12, "기본 12종"); }
+                // 네 칸 너비 판: 넓은 조각은 세워서 나옴
+                foreach (var k in new[] { SetKind.Five, SetKind.Six }) { var c4 = Config.For(Mode.Four); c4.Set = k; var g4 = new Game(c4); g4.Begin(); for (int s = 0; s < Spec.Count; s++) { g4.SetPiece(new Piece(s, Grain.Wood)); Check(g4.Phase == Phase.Play && Spec.Cells[s][g4.R].All(p => g4.X + p.X >= 0 && g4.X + p.X < 4), "네 칸 판에 " + s); } }
             }
             Check(new Config().Key() != new Config { Mirror = true }.Key(), "기록은 변형마다 따로");
         }
@@ -278,7 +338,7 @@ namespace StackNow.Tests
             Directory.CreateDirectory(dir); var modes = new[] { Mode.Endless, Mode.Sprint, Mode.Timed, Mode.Four, Mode.Survive, Mode.Versus, Mode.Quad, Mode.Penta };
             Parallel.For(0, 48, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i =>
             {
-                var c = Config.For(modes[i % 8]); c.Seed = (ulong)i * 7919 + 1; if (c.Mode != Mode.Four) c.Width = new[] { 12, 12, 8, 16 }[i / 8 % 4]; c.Mirror = i % 5 == 0; c.Flow = i % 7 == 0; c.Touch = i % 3 != 0; c.Arr = i % 4 * 3; c.Gravity = (GravityKind)(i % 4); c.Foe = 1 + i % 5; if (i >= 40) c.GrainOn = false;
+                var c = Config.For(modes[i % 8]); c.Seed = (ulong)i * 7919 + 1; if (c.Mode != Mode.Four) c.Width = new[] { 12, 12, 8, 16 }[i / 8 % 4]; c.Mirror = i % 5 == 0; c.Flow = i % 7 == 0; c.Touch = i % 3 != 0; c.Arr = i % 4 * 3; c.Move100 = i % 4 * 1733; c.Soft100 = i % 5 * 1111; c.Das100 = 8000 + i * 137; c.Gravity = (GravityKind)(i % 4); c.Foe = 1 + i % 5; if (i >= 40) c.GrainOn = false; if (i % 6 == 5 && i % 8 != 7) c.Set = SetKind.Six;
                 if (i % 2 == 0) { Replay.From(Play(c, (ulong)i + 5, 240 * 90)).Save(Path.Combine(dir, i.ToString("00") + ".snr")); return; }
                 // 잘 두는 판: 컴퓨터가 두는 입력을 그대로 기록
                 var s = new Session(c); var bot = new Bot(3, (ulong)i) { PaceTicks = 60, FourWide = c.Mode == Mode.Four, Press = s.Press, Release = s.Release }; int n = 0; while (!s.Ended && s.Me.Tick < 240 * 60) { bot.Step(s.Me); if (c.Touch && ++n % 1900 == 0) { s.Press(n % 3800 == 0 ? Act.Shake : Act.Split); s.Release(n % 3800 == 0 ? Act.Shake : Act.Split); } s.Step(); s.Me.Events.Clear(); s.Foe?.Events.Clear(); }
@@ -294,7 +354,7 @@ namespace StackNow.Tests
             Parallel.For(0, 32, new ParallelOptions { MaxDegreeOfParallelism = 3 }, i =>
             {
                 var m = modes[i % 8]; ulong seed = (ulong)(i / 8 + 1);
-                var c = Config.For(m); c.Seed = seed; c.Mirror = seed == 2; c.Flow = seed == 3; c.Arr = seed == 4 ? 0 : 6; c.Touch = seed % 2 == 0;
+                var c = Config.For(m); c.Seed = seed; c.Mirror = seed == 2; c.Flow = seed == 3; c.Move100 = seed == 4 ? 0 : 3150; c.Touch = seed % 2 == 0;
                 var a = Play(c, seed * 31, 240 * 60); var b = Play(c.Clone(), seed * 31, 240 * 60); Eq(a.Me.Hash(), b.Me.Hash(), "같은 씨앗 · 같은 입력 " + m);
                 string f = Path.Combine(dir, i + ".snr"); Replay.From(a).Save(f); var p = new Player(Replay.Load(f)); Check(p.Matches, "다시 보기가 똑같음 " + m + seed);
                 p.SeekTo(800); ulong h = p.S.Me.Hash(); p.SeekTo(1500); p.SeekTo(800); Eq(p.S.Me.Hash(), h, "뒤로 가기");
@@ -312,7 +372,7 @@ namespace StackNow.Tests
         {
             Parallel.For(0, 48, new ParallelOptions { MaxDegreeOfParallelism = 3 }, i =>
             {
-                var c = Config.For((Mode)new[] { 0, 1, 2, 4, 6, 7, 9, 10 }[i % 8]); c.Seed = (ulong)i + 1; c.Width = new[] { 8, 12, 16 }[i % 3]; c.Mirror = i % 4 == 0; c.Flow = i % 5 == 0; c.Set = (SetKind)(i % 6); if (c.Mode != Mode.Practice) c.Gravity = (GravityKind)(i % 4); c.Arr = i % 2 * 6;
+                var c = Config.For((Mode)new[] { 0, 1, 2, 4, 6, 7, 9, 10 }[i % 8]); c.Seed = (ulong)i + 1; c.Width = new[] { 8, 12, 16 }[i % 3]; c.Mirror = i % 4 == 0; c.Flow = i % 5 == 0; c.Set = (SetKind)(i % 7); if (c.Mode != Mode.Practice) c.Gravity = (GravityKind)(i % 4); c.Arr = i % 2 * 6;
                 var s = Play(c, (ulong)i * 77 + 1, 240 * 45); var g = s.Me;
                 for (int y = 0; y < Game.H && g.Phase == Phase.Play; y++) { bool full = true; for (int x = 0; x < g.W; x++) full &= g.G[g.At(x, y)] != 0; Check(!full, "다 찬 줄이 남지 않음"); }
                 Check(g.Charge.All(v => v >= 0 && v <= Spec.Cap), "기운 범위"); Check(!g.HasPiece || g.Phase != Phase.Play || g.Fits(g.Cur.Shape, g.R, g.X, g.Y), "조각이 겹치지 않음");

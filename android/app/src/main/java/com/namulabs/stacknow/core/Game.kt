@@ -31,7 +31,7 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
     @JvmField var riseLeft = 0; @JvmField var riseTotal = 0; @JvmField val incoming = ArrayList<Int>(); private var hole = -1; @JvmField var outAttack = 0
     var rng = Rng(cfg.seed); var riseRng = Rng(cfg.seed xor 0x5bd1e995L); private var nextId = 1
     @JvmField var fixedQueue = false; @JvmField var freeHold = false; @JvmField val events = ArrayList<Event>(64)
-    private val down = BooleanArray(14); private var dir = 0; private var das = 0; private var arr = 0; private var preRot = 0; private var preHold = false
+    private val down = BooleanArray(14); private var dir = 0; private var das = 0; private var arr = 0; private var preRot = 0; private var preHold = false; private var soft = 0; private var preX = 0; private val six = ArrayList<Int>()
     private val src = IntArray(n); private var settled = false; private val segRow = BooleanArray(H * 2); @JvmField val gone = ArrayList<Int>()
     private var stack = IntArray(n); private val mark = IntArray(n); private var stamp = 0; @JvmField var bondCount = 0
     fun srcRow(i: Int) = src[i]
@@ -50,7 +50,7 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
         o.phase = phase; o.tick = tick; o.wait = wait; o.waitTotal = waitTotal; o.wave = wave; o.level = level; o.halfLines = halfLines; o.pieces = pieces; o.streak = streak; o.bestStreak = bestStreak; o.rests = rests
         o.removed = removed; o.lastGain = lastGain; o.score = score; o.tucks = tucks; o.cleans = cleans; o.dissolved = dissolved; o.skills = skills; o.echoes = echoes; o.bestEcho = bestEcho; o.sentTotal = sentTotal; o.inputs = inputs; o.maxLines = maxLines
         o.turnHalf = turnHalf; o.turnCells = turnCells; o.turnMelt = turnMelt; o.turnTuck = turnTuck; o.mirrorLeft = mirrorLeft; o.riseLeft = riseLeft; o.riseTotal = riseTotal; o.hole = hole; o.outAttack = outAttack
-        o.rng = rng.copy(); o.riseRng = riseRng.copy(); o.nextId = nextId; o.fixedQueue = fixedQueue; o.freeHold = freeHold; o.queue.addAll(queue); o.incoming.addAll(incoming); o.bondCount = bondCount; return o
+        o.rng = rng.copy(); o.riseRng = riseRng.copy(); o.nextId = nextId; o.six.addAll(six); o.fixedQueue = fixedQueue; o.freeHold = freeHold; o.queue.addAll(queue); o.incoming.addAll(incoming); o.bondCount = bondCount; return o
     }
 
     private fun emit(t: Ev, a: Int = 0, b: Int = 0, c: Int = 0) { if (events.size < 512) events.add(Event(t, a, b, c)) }
@@ -61,10 +61,18 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
     fun fillQueue(want: Int) {
         if (fixedQueue) return
         while (queue.size < want) {
-            val bag = Spec.bags[cfg.set.ordinal]; val n = bag.size; val s = bag.copyOf(); val off = if (n % 3 == 0) 0 else rng.next(3); val gr = IntArray(n) { 1 + (it + off) % 3 }
+            val bag = Spec.bags[cfg.set.ordinal].let { if (cfg.set == SetKind.Six) withSix(it) else it }; val n = bag.size; val s = bag.copyOf(); val off = if (n % 3 == 0) 0 else rng.next(3); val gr = IntArray(n) { 1 + (it + off) % 3 }
             for (i in n - 1 downTo 1) { var j = rng.next(i + 1); var t = s[i]; s[i] = s[j]; s[j] = t; j = rng.next(i + 1); t = gr[i]; gr[i] = gr[j]; gr[j] = t }
             for (i in 0 until n) queue.add(Piece(s[i], if (cfg.grain) gr[i] else 1 + s[i] % 3))
         }
+    }
+    private fun withSix(b: IntArray): IntArray {
+        val r = b.copyOf(b.size + Spec.SIX_PER)
+        for (i in 0 until Spec.SIX_PER) {
+            if (six.isEmpty()) { for (k in Spec.SIX0 until Spec.COUNT) six.add(k); for (k in six.size - 1 downTo 1) { val j = rng.next(k + 1); val t = six[k]; six[k] = six[j]; six[j] = t } }
+            r[b.size + i] = six.removeAt(six.size - 1)
+        }
+        return r
     }
     private fun startFour() {
         val a = arrayOf("###.|##..", "###.|#..#", "##.#|##..", ".###|..##", "#.##|..##", "###.|.##."); val p = a[rng.next(a.size)].split('|')
@@ -88,15 +96,15 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
     }
     private fun enter(p: Piece) {
         cur = p; r = 0; hasPiece = true; fall = 0; lock = 0; resets = 0; up = 0; grounded = false; lastRot = false
-        val n = Spec.box[p.shape]; x = (w - n + (w - n) % 2 * (if (facing > 0) 1 else -1)) / 2; var low = 9; for (c in Spec.cells[p.shape][0]) low = min(low, c shr 3)
+        val n = Spec.box[p.shape]; x = (w - n + (w - n) % 2 * (if (facing > 0) 1 else -1)) / 2; if (Spec.wide[p.shape] > w) r = 1; var low = 9; for (c in Spec.cells[p.shape][r]) low = min(low, c shr 3)
         y = Spec.VISIBLE - low; lowest = y
-        if (preRot != 0) { val d = preRot; preRot = 0; if (fits(p.shape, d and 3, x, y)) r = d and 3 }
+        if (preRot != 0) { val d = (r + preRot) and 3; preRot = 0; if (fits(p.shape, d and 3, x, y)) r = d and 3 }
         if (!fits(p.shape, r, x, y)) { if (fits(p.shape, r, x, y + 1)) y++ else { gameOver(); return } }
         val f = fallNow(); if (f != 0 && f != NEVER && fits(p.shape, r, x, y - 1)) y--
-        checkGround(false)
+        checkGround(false); if (preX != 0) { var k = preX; preX = 0; while (k != 0 && tryMove(if (k > 0) 1 else -1)) k -= if (k > 0) 1 else -1 }
     }
     fun setPiece(p: Piece) { if (phase == Phase.Play && hasPiece) enter(p) }
-    val fallPart: Float get() { var f = fallNow(); if (down[Act.Soft.ordinal]) f = min(f, cfg.softArr); return if (f <= 1 || f == NEVER || grounded || phase != Phase.Play) 0f else fall.toFloat() / f }
+    val fallPart: Float get() { var f = fallNow(); if (down[Act.Soft.ordinal]) { if (cfg.rule >= 2) return if (phase != Phase.Play || grounded || cfg.soft100 == 0) 0f else min(1f, soft / 24000f); f = min(f, cfg.softArr) }; return if (f <= 1 || f == NEVER || grounded || phase != Phase.Play) 0f else fall.toFloat() / f }
     fun crushSink(): Int { val y = ghostY(); for (k in 0 until Spec.CRUSH) for (p in Spec.cells[cur.shape][r]) if (y - k + (p shr 3) - 1 < 0) return k; return Spec.CRUSH }
     fun held(a: Act) = down[a.ordinal]
     private fun gameOver() { phase = Phase.Over; hasPiece = hasPiece && fits(cur.shape, r, x, y); emit(Ev.Over) }
@@ -123,7 +131,7 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
     // ═══════════ 입력 ═══════════
     fun press(a: Act) {
         if (down[a.ordinal] || phase >= Phase.Over) return; down[a.ordinal] = true; inputs++
-        if (a == Act.Left || a == Act.Right) { dir = if (a == Act.Left) -1 else 1; facing = dir; das = 0; arr = 0; if (phase == Phase.Play && tryMove(dir)) emit(Ev.Move); return }
+        if (a == Act.Left || a == Act.Right) { dir = if (a == Act.Left) -1 else 1; facing = dir; das = 0; arr = 0; if (phase == Phase.Play) { if (tryMove(dir)) emit(Ev.Move) } else if (cfg.rule >= 2 && phase == Phase.Clearing && abs(preX + dir) < w) preX += dir; return }
         if (phase == Phase.Clearing) {
             when (a) { Act.Cw -> preRot = (preRot + 1) and 3; Act.Ccw -> preRot = (preRot + 3) and 3; Act.Flip -> preRot = (preRot + 2) and 3; Act.Hold -> preHold = true; Act.Slot -> cycleSlot(); Act.Wood, Act.Stone -> skill(a); else -> {} }; return
         }
@@ -256,7 +264,7 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
         if (cfg.touch && cfg.grain) { pipGain += total; while (pipGain >= Spec.PIP_EVERY) { pipGain -= Spec.PIP_EVERY; if (pips < Spec.PIP_MAX) { pips++; emit(Ev.Pip, pips) } } }
         val pts = total * (5 * half + 10 * (wave - 1)) * (10 + min(streak, 10)) / 10; score += pts; lastGain += pts
         if (wave > 1) { echoes++; bestEcho = max(bestEcho, wave) }
-        emit(Ev.Wave, wave, half, extra); wait = if (!cfg.grain) 0 else if (wave == 1 && extra == 0) 30 else 66; waitTotal = wait; phase = Phase.Clearing; if (wait == 0) finishWave(); return true
+        emit(Ev.Wave, wave, half, extra); wait = if (!cfg.grain) 0 else if (cfg.rule >= 2) (if (wave > 1) 24 else if (extra > 0) 12 else 0) else if (wave == 1 && extra == 0) 30 else 66; waitTotal = wait; phase = Phase.Clearing; if (wait == 0) finishWave(); return true
     }
     private fun markSeg(y: Int, a: Int, b: Int) { for (x in a until b) mask[y * w + x] = true; if (a == 0) segRow[y * 2] = true; if (b == w) segRow[y * 2 + 1] = true }
     private fun fresh(y: Int, a: Int, b: Int): Boolean { val o = y * w; val s = src[o + a]; for (x in a + 1 until b) if (src[o + x] != s) return true; return false }
@@ -337,11 +345,23 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
             if (!rise(hole)) return
         }
         if (rubbing) { if (--rubHold <= 0) rubEnd(); return }
-        if (dir != 0 && das >= cfg.das) {
+        val sd = down[Act.Soft.ordinal]
+        if (cfg.rule >= 2) {
+            if (dir != 0 && das * 100000L >= cfg.das100 * 240L) {
+                var m = false; if (cfg.move100 == 0) while (tryMove(dir)) m = true
+                else { if (arr == 0) arr = 24000 else arr += cfg.move100; while (arr >= 24000) { arr -= 24000; if (tryMove(dir)) m = true else arr %= 24000 }; if (arr == 0) arr = 1 }
+                if (m) emit(Ev.Move)
+            }
+        } else if (dir != 0 && das >= cfg.das) {
             if (cfg.arr == 0) { var m = false; while (tryMove(dir)) m = true; if (m) emit(Ev.Move) } else if (arr-- <= 0) { if (tryMove(dir)) emit(Ev.Move); arr = cfg.arr - 1 }
         }
-        var f = fallNow(); if (down[Act.Soft.ordinal]) f = min(f, cfg.softArr)
-        if (f == 0) { var m = false; while (fits(cur.shape, r, x, y - 1)) { y--; m = true }; if (m) { lastRot = false; checkGround(true) }; fall = 0 }
+        var f = fallNow(); if (cfg.rule < 2) { if (sd) f = min(f, cfg.softArr) } else if (sd && cfg.soft100 == 0) f = 0
+        else if (sd && (f == NEVER || (f != 0 && 24000L < f.toLong() * cfg.soft100))) {
+            if (soft == 0) soft = 24000 else soft += cfg.soft100; var m = false
+            while (soft >= 24000) { soft -= 24000; if (fits(cur.shape, r, x, y - 1)) { y--; m = true } }; if (soft == 0) soft = 1; fall = 0; if (m) { lastRot = false; checkGround(true) }; f = -1
+        }
+        if (!sd) soft = 0
+        if (f < 0) {} else if (f == 0) { var m = false; while (fits(cur.shape, r, x, y - 1)) { y--; m = true }; if (m) { lastRot = false; checkGround(true) }; fall = 0 }
         else if (f != NEVER) { if (fits(cur.shape, r, x, y - 1)) { if (++fall >= f) { fall = 0; y--; lastRot = false; checkGround(true) } } else fall = 0 }
         checkGround(false); if (grounded && cfg.gravity != Gravity.None) { if (++lock >= Spec.lockTicks(level)) lockPiece() }
     }

@@ -1,4 +1,4 @@
-// 창과 게임 루프: 스왑 체인 대기 핸들 + 메시지를 함께 기다림 → 키는 누른 순간의 시각으로, 화면은 주사율에 맞춰 한 번씩
+// 창과 게임 루프: 모니터의 주사 신호 + 메시지를 함께 기다림. 주사마다 한 번 그리고, 키 · 단추를 누르면 기다리지 않고 바로 다시 그려 내보냄
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -48,7 +48,7 @@ namespace StackNow
         public void Init()
         {
             try { uint ix = 0; AvSetMmThreadCharacteristicsW("Games", ref ix); } catch { }   // 다른 프로그램이 바빠도 화면 · 입력이 밀리지 않게
-            Input.Load(); Opt.Cache(); G = new Gfx(Handle, ClientSize.Width, ClientSize.Height); U.G = G; U.Sound = s => Audio.Play(s); ApplySkin(); ApplySound(); _last = Now;
+            Input.Load(); Opt.Cache(); G = new Gfx(Handle, ClientSize.Width, ClientSize.Height); _vb = new Vblank(Handle); U.G = G; U.Sound = s => Audio.Play(s); ApplySkin(); ApplySound(); _last = Now;
         }
         protected override void OnLoad(EventArgs e)
         {
@@ -77,24 +77,28 @@ namespace StackNow
         {
             while (!IsDisposed && !PeekMessage(out _, IntPtr.Zero, 0, 0, 0))
             {
-                IntPtr h = G.WaitHandle; bool rest = _min || _occluded || !Visible;
-                if (rest) { if (MsgWaitForMultipleObjectsEx(0, ref h, 60, 0x4FF, 4) == 0 && PeekMessage(out _, IntPtr.Zero, 0, 0, 0)) return; _occluded = false; if (_min) { Cur?.Update(Now); continue; } }
-                PollPad();
-                uint r = MsgWaitForMultipleObjectsEx(1, ref h, Input.PadOn ? 2u : 100u, 0x4FF, 4);
+                IntPtr h = _vb.Handle; bool rest = _min || _occluded || !Visible;
+                if (rest) { _vb.Run = false; if (MsgWaitForMultipleObjectsEx(0, ref h, 60, 0x4FF, 4) == 0 && PeekMessage(out _, IntPtr.Zero, 0, 0, 0)) return; _occluded = false; if (_min) { Cur?.Update(Now); continue; } }
+                _vb.Run = true; PollPad();
+                if (_dirty && _focus) { Frame(); continue; }   // 방금 입력이 있었음: 다음 주사를 기다리지 않음
+                uint r = MsgWaitForMultipleObjectsEx(1, ref h, Input.PadOn ? 1u : 100u, 0x4FF, 4);
                 if (r == 1) continue;                     // 메시지 먼저 (키 입력의 시각을 정확하게). 큐가 비었는데 나가면 WinForms 가 다음 메시지까지 잠들어 화면이 멈춤
                 if (r != 0 && Input.PadOn) continue;
                 Frame();
             }
         }
+        Vblank _vb; bool _dirty;
         void Frame()
         {
-            if (_resize) { _resize = false; G.Resize(ClientSize.Width, ClientSize.Height); }
+            _dirty = false; if (_resize) { _resize = false; G.Resize(ClientSize.Width, ClientSize.Height); }
             long now = Now; float dt = (float)Math.Min(0.1, Sec(now - _last)); _last = now;
-            PollPad(); Cur.Update(now); long upd = Now; Render(dt); long done = Now; G.End(); long p = Now;
+            PollPad(); Cur.Update(now); long upd = Now; Render(dt); long done = Now; G.End(); long p = Now; AfterFrame?.Invoke();
             if (_lastPresent != 0) { Times[Frames & 4095] = (float)(Sec(now - _lastPresent) * 1000); Work[Frames & 4095] = (float)(Sec(done - now) * 1000); Flip[Frames & 4095] = (float)(Sec(p - done) * 1000); Logic[Frames & 4095] = (float)(Sec(upd - now) * 1000); Frames++; } _lastPresent = now;
             if (!_focus && !Keep) System.Threading.Thread.Sleep(25);   // 뒤에 있을 때는 아껴 돌림
         }
         /// <summary>뒤에 있어도 그대로 돌림 (성능 재기)</summary>
+        /// <summary>한 화면을 내보낸 뒤 (시험)</summary>
+        public Action AfterFrame; public Action<long> OnKey;
         public bool Keep; public string Note() => Cur is PlayScreen p ? $"tick {p.S.Me.Tick} pieces {p.S.Me.Pieces} ended {p.S.Ended}" : "";
 
         /// <summary>앞 창의 초점을 뺏지 않고 뜸 (시험)</summary>
@@ -123,6 +127,7 @@ namespace StackNow
             int b = Input.Poll(), diff = b ^ _pad; long now = Now; if (!_focus) { if (_pad != 0) { for (int i = 0; i < 22; i++) if ((_pad & 1 << i) != 0) Cur?.PadUp(1 << i, now); _pad = 0; } return; }
             if (diff != 0)
             {
+                _dirty = true;
                 Input.PadLast = true; for (int i = 0; i < 22; i++)
                 {
                     int bit = 1 << i; if ((diff & bit) == 0) continue;
@@ -143,6 +148,7 @@ namespace StackNow
             {
                 case 0x100: case 0x104:
                     {
+                        _dirty = true; OnKey?.Invoke(Now);
                         var k = Input.Decode(m.WParam, m.LParam); bool rep = (m.LParam.ToInt64() >> 30 & 1) != 0; bool alt = m.Msg == 0x104 && (m.LParam.ToInt64() >> 29 & 1) != 0; if (alt && k == Keys.F4) break;
                         Input.PadLast = false; if (!rep && (k == Keys.F11 || (alt && k == Keys.Return))) { SetFull(!_full); return; }
                         if (!rep && k == Keys.F3) { Kit.Set("fps", !Opt.Fps); return; }
@@ -150,11 +156,12 @@ namespace StackNow
                         switch (k) { case Keys.Left: U.NavX = -1; U.KeyMode = true; break; case Keys.Right: U.NavX = 1; U.KeyMode = true; break; case Keys.Up: U.NavY = -1; U.KeyMode = true; break; case Keys.Down: U.NavY = 1; U.KeyMode = true; break; case Keys.Return: case Keys.Space: if (!rep) { if (!U.KeyMode) U.KeyMode = true; U.Accept = true; } break; case Keys.Escape: case Keys.Back: if (!rep) U.Cancel = true; break; case Keys.Tab: U.NavY = 1; U.KeyMode = true; break; }
                         return;
                     }
-                case 0x101: case 0x105: Cur?.KeyUp(Input.Decode(m.WParam, m.LParam), Now); if (m.Msg == 0x105) return; break;
+                case 0x101: case 0x105: _dirty = true; Cur?.KeyUp(Input.Decode(m.WParam, m.LParam), Now); if (m.Msg == 0x105) return; break;
                 case 0x102: case 0x106: return;                                               // 글자 (삑 소리 막기)
                 case 0x112: if (((int)m.WParam & 0xFFF0) == 0xF100) return; break;            // Alt 로 창 메뉴 열지 않기
                 case 0x14: m.Result = (IntPtr)1; return;
                 case 0x0F: if (G != null) { ValidateRect(Handle, IntPtr.Zero); if (_sizing) Frame(); return; } break;
+                case 0x03: _vb?.Moved(); break;
                 case 0x231: _sizing = true; SetTimer(Handle, (IntPtr)7, 15, IntPtr.Zero); break; case 0x232: _sizing = false; KillTimer(Handle, (IntPtr)7); break; case 0x113: if ((int)m.WParam == 7) { Frame(); return; } break;
                 case 0x05: _min = (int)m.WParam == 1; if (G != null && !_min) { _resize = true; if (_sizing) { base.WndProc(ref m); Frame(); return; } } break;
                 case 0x1A: if (G != null && Kit.Get("theme", "auto") == "auto") ApplySkin(); break;
@@ -163,14 +170,14 @@ namespace StackNow
         }
         [DllImport("user32.dll")] static extern bool ValidateRect(IntPtr h, IntPtr r); [DllImport("user32.dll")] static extern IntPtr SetTimer(IntPtr h, IntPtr id, uint ms, IntPtr f); [DllImport("user32.dll")] static extern bool KillTimer(IntPtr h, IntPtr id);
         void Mouse(MouseEventArgs e) { if (G == null) return; float x = e.X / G.S, y = e.Y / G.S; if (Math.Abs(x - U.Mx) + Math.Abs(y - U.My) > 1) U.KeyMode = false; U.Mx = x; U.My = y; }
-        protected override void OnMouseMove(MouseEventArgs e) { Mouse(e); } protected override void OnMouseDown(MouseEventArgs e) { U.KeyMode = false; Mouse(e); if (e.Button == MouseButtons.Left) { U.Down = U.Pressed = true; } }
-        protected override void OnMouseUp(MouseEventArgs e) { Mouse(e); if (e.Button == MouseButtons.Left) { U.Down = false; U.Released = true; } } protected override void OnMouseWheel(MouseEventArgs e) { U.Wheel += e.Delta / 120f; }
+        protected override void OnMouseMove(MouseEventArgs e) { Mouse(e); } protected override void OnMouseDown(MouseEventArgs e) { _dirty = true; U.KeyMode = false; Mouse(e); if (e.Button == MouseButtons.Left) { U.Down = U.Pressed = true; } }
+        protected override void OnMouseUp(MouseEventArgs e) { _dirty = true; Mouse(e); if (e.Button == MouseButtons.Left) { U.Down = false; U.Released = true; } } protected override void OnMouseWheel(MouseEventArgs e) { U.Wheel += e.Delta / 120f; }
         protected override void OnActivated(EventArgs e) { base.OnActivated(e); _focus = true; } protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); _focus = false; Cur?.Blur(); }
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             base.OnFormClosing(e); Application.Idle -= Idle; Cur?.Leave();
             if (!_full && WindowState != FormWindowState.Minimized) { Kit.Set("win.max", WindowState == FormWindowState.Maximized); if (WindowState == FormWindowState.Normal) { Kit.Set("win.w", ClientSize.Width); Kit.Set("win.h", ClientSize.Height); } }
-            Audio.Dispose(); if (e.CloseReason != CloseReason.ApplicationExitCall && Updater.Pending != null && Updater.AutoInstall) Updater.ApplyPending(false);   // 업데이트 창에서 이미 시작했으면 다시 하지 않음
+            _vb?.Dispose(); Audio.Dispose(); if (e.CloseReason != CloseReason.ApplicationExitCall && Updater.Pending != null && Updater.AutoInstall) Updater.ApplyPending(false);   // 업데이트 창에서 이미 시작했으면 다시 하지 않음
         }
     }
 }

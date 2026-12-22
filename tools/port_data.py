@@ -12,8 +12,8 @@ def args(body):
         r.append(low(k) + ' = ' + v)
     return ', '.join(r)
 o = ['// tools/port_data.py 가 src/Core 에서 만듦 — 직접 고치지 말 것', 'package com.namulabs.stacknow.core', '',
- '''class Puzzle(val kind: String, val w: Int, val board: String, val pieces: String, val answer: String, val c1: Int = 0, val c2: Int = 0, val c3: Int = 0, val rift: Boolean = false) {
-    fun config(i: Int) = Config(mode = Mode.Puzzle, index = i, width = w, gravity = Gravity.None, rift = false, grain = kind != "plain", previews = 6)
+ '''class Puzzle(val kind: String, val w: Int, val board: String, val pieces: String, val answer: String, val c1: Int = 0, val c2: Int = 0, val c3: Int = 0, val rift: Boolean = false, val set: SetKind = SetKind.Full) {
+    fun config(i: Int) = Config(set = set, mode = Mode.Puzzle, index = i, width = w, gravity = Gravity.None, rift = false, grain = kind != "plain", previews = 6)
     fun apply(g: Game) { Setup.apply(g, board, pieces, c1, c2, c3, rift); g.begin() }
     companion object { fun solved(g: Game) = g.phase != Phase.Clearing && g.topRow() < 0 }
 }
@@ -22,7 +22,7 @@ class Lesson(val title: String, val text: String, val pieces: String, val answer
     fun apply(g: Game) { Setup.apply(g, board, pieces, c1, c2, c3, rift); if (age > 0) g.slots[0] = Slot(Setup.parse("Os"), age); g.begin() }
 }
 object Setup {
-    fun parse(t: String) = Piece("23vIOTSZPQVU".indexOf(t[0]), " wts*o".indexOf(t[1]))
+    fun parse(t: String) = Piece(if (t[0] == '#') t.substring(1, t.length - 1).toInt() else "23vIOTSZPQVU".indexOf(t[0]), " wts*o".indexOf(t.last()))
     fun apply(g: Game, board: String, pieces: String, c1: Int, c2: Int, c3: Int, rift: Boolean) { g.fixedQueue = true; g.hasPiece = false; g.queue.clear(); pieces.split(' ').forEach { g.queue.add(parse(it)) }; g.load(board); g.charge[1] = c1; g.charge[2] = c2; g.charge[3] = c3; g.riftOn = rift; g.riftCount = 99 }
 }
 object Data {

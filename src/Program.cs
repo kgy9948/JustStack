@@ -21,6 +21,7 @@ namespace StackNow
             if (args.Length > 1 && args[0] == "--shot") { Dev.Shot(args); return 0; }
             if (args.Length > 1 && args[0] == "--play") { Dev.Play(args); return 0; }
             if (args.Length > 1 && args[0] == "--cost") { Dev.Cost = args[1]; Dev.Shot(new[] { "--shot", Path.GetDirectoryName(args[1]) }); return 0; }
+            if (args.Length > 1 && args[0] == "--lag") { Dev.Lag(args); return 0; }
             if (args.Length > 1 && args[0] == "--bench") { Dev.Bench(args); return 0; }
             if (!Kit.SingleInstance()) return 0;
             Kit.RunGui(() => new App());
@@ -99,6 +100,22 @@ namespace StackNow
                 }
                 catch (Exception x) { Say("EXCEPTION " + x); }
                 Say("done"); app.Close();
+            };
+            Application.Run(app); try { Directory.Delete(Kit.DataDir, true); } catch { }
+        }
+
+        /// <summary>키 메시지를 보낸 때 → 처리한 때 → 그 화면이 모니터에 나온 때 (활성화하지 않는 창):  --lag 초 파일</summary>
+        public static void Lag(string[] a)
+        {
+            int sec = int.Parse(a[1]); Sandbox("dark", "ko"); Kit.Set("music", 0.0); Kit.Set("sfx", 0.0); Kit.Set("boot.anim", false); Kit.Set("win.w", 900.0); Kit.Set("win.h", 600.0); var app = new App { Keep = true, Quiet = true, TopMost = true, Text = "StackNow 지연 재기" };
+            var posted = new long[4096]; int n = 0, seen = 0; var wait = new System.Collections.Generic.List<int>(); var ids = new System.Collections.Generic.Dictionary<int, int[]>(); var handle = new System.Collections.Generic.List<double>(); var present = new System.Collections.Generic.List<double>(); var show = new System.Collections.Generic.List<double>(); var q = new System.Collections.Generic.Queue<int>();
+            app.Shown += (s, e) =>
+            {
+                var c = Store.Ready(Config.For(Mode.Practice)); c.Seed = 11; var ps = new PlayScreen(c, new HomeScreen()); app.Go(ps); var h = app.Handle; bool quit = false;
+                app.OnKey = t => { int i = seen++; if (i < n) { handle.Add(App.Sec(t - posted[i]) * 1000); wait.Add(i); } };
+                app.AfterFrame = () => { long now = App.Now; int id = app.G.PresentId; if (wait.Count > 0) { ids[id] = wait.ToArray(); foreach (int i in wait) present.Add(App.Sec(now - posted[i]) * 1000); wait.Clear(); } if (app.G.Shown(out int sid, out long qpc) && qpc != 0) foreach (var k in ids.Keys.Where(k => k <= sid).ToArray()) { foreach (int i in ids[k]) show.Add(App.Sec(qpc - posted[i]) * 1000); ids.Remove(k); } };
+                new System.Threading.Thread(() => { var r = new Random(5); System.Threading.Thread.Sleep(1500); while (!quit && n < 4000) { posted[n] = App.Now; n++; PostMessage(h, 0x100, (IntPtr)(int)(n / 6 % 2 == 0 ? Keys.Left : Keys.Right), (IntPtr)1); System.Threading.Thread.Sleep(15 + r.Next(9)); PostMessage(h, 0x101, (IntPtr)(int)((n) / 6 % 2 == 0 ? Keys.Left : Keys.Right), (IntPtr)0xC0000001); System.Threading.Thread.Sleep(15 + r.Next(9)); } }) { IsBackground = true }.Start();
+                var end = new System.Windows.Forms.Timer { Interval = sec * 1000 }; end.Tick += (s3, e3) => { end.Stop(); quit = true; string F(System.Collections.Generic.List<double> l) { l.Sort(); return l.Count == 0 ? "-" : $"중앙 {l[l.Count / 2]:0.0} · 95% {l[(int)(l.Count * .95)]:0.0} · 최대 {l[l.Count - 1]:0.0} ({l.Count})"; } File.WriteAllText(a[2], $"키 → 처리 {F(handle)} | 키 → 내보냄 {F(present)} | 키 → 모니터 {F(show)} ms | PC 부하 {SysLoad():0}% | {app.G.PxW}x{app.G.PxH}"); app.Close(); }; SysLoad(); end.Start();
             };
             Application.Run(app); try { Directory.Delete(Kit.DataDir, true); } catch { }
         }

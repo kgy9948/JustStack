@@ -100,7 +100,7 @@ namespace StackNow.Core
             for (int r = 0; r < 4; r++)
             {
                 if (r > 0 && Same(shape, r)) continue;
-                for (int x = -4; x < g.W; x++)
+                for (int x = -5; x < g.W; x++)
                 {
                     if (!Drop(_rows, _tmp, g.W, shape, r, x, g.RiftOn, out int half, out int y)) continue;
                     double s = (FourWide ? (half > 0 ? 100 : 0) : LineValue(half)) + Eval(_tmp, g.W, FourWide);
@@ -128,7 +128,7 @@ namespace StackNow.Core
             for (int r = 0; r < 4; r++)
             {
                 if (r > 0 && Same(shape, r)) continue;
-                for (int x = -4; x < w; x++) if (Drop(rows, _tmp2, w, shape, r, x, rift, out int half)) b = Math.Max(b, (FourWide ? (half > 0 ? 100 : 0) : LineValue(half)) + Eval(_tmp2, w, FourWide));
+                for (int x = -5; x < w; x++) if (Drop(rows, _tmp2, w, shape, r, x, rift, out int half)) b = Math.Max(b, (FourWide ? (half > 0 ? 100 : 0) : LineValue(half)) + Eval(_tmp2, w, FourWide));
             }
             return b;
         }
@@ -138,12 +138,12 @@ namespace StackNow.Core
         static uint[][][] MakeBits()
         {
             var a = new uint[Spec.Count][][];
-            for (int s = 0; s < Spec.Count; s++) { a[s] = new uint[4][]; for (int r = 0; r < 4; r++) { a[s][r] = new uint[5]; foreach (var p in Spec.Cells[s][r]) a[s][r][p.Y] |= 1u << p.X; } }
+            for (int s = 0; s < Spec.Count; s++) { a[s] = new uint[4][]; for (int r = 0; r < 4; r++) { a[s][r] = new uint[6]; foreach (var p in Spec.Cells[s][r]) a[s][r][p.Y] |= 1u << p.X; } }
             return a;
         }
         static bool Hit(uint[] rows, uint[] b, int x, int y, uint full)
         {
-            for (int k = 0; k < 5; k++)
+            for (int k = 0; k < 6; k++)
             {
                 if (b[k] == 0) continue;
                 if (y + k < 0) return true;
@@ -155,7 +155,7 @@ namespace StackNow.Core
         static bool Drop(uint[] rows, uint[] to, int w, int shape, int r, int x, bool rift, out int half, out int y)
         {
             half = 0; y = 0; uint full = (1u << w) - 1; var b = Bits[shape][r];
-            for (int k = 0; k < 5; k++)
+            for (int k = 0; k < 6; k++)
             {
                 if (b[k] == 0) continue;
                 if (x < 0 && (b[k] & ((1u << -x) - 1)) != 0) return false;
@@ -164,7 +164,7 @@ namespace StackNow.Core
             y = Spec.Visible; if (Hit(rows, b, x, y, full)) return false;
             while (!Hit(rows, b, x, y - 1, full)) y--;
             Array.Copy(rows, to, rows.Length);
-            for (int k = 0; k < 5; k++) if (b[k] != 0 && y + k < rows.Length) to[y + k] |= x >= 0 ? b[k] << x : b[k] >> -x;
+            for (int k = 0; k < 6; k++) if (b[k] != 0 && y + k < rows.Length) to[y + k] |= x >= 0 ? b[k] << x : b[k] >> -x;
             if (!rift)
             {
                 int d = 0; for (int i = 0; i < to.Length; i++) if (to[i] == full) half += 2; else to[d++] = to[i];

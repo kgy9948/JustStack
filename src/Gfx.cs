@@ -20,7 +20,7 @@ namespace StackNow
     public sealed class Gfx : IDisposable
     {
         public D3D.Device Dev; SharpDX.Direct2D1.Factory1 _f2; public SharpDX.Direct2D1.DeviceContext C; SharpDX.Direct2D1.Device _d2; SharpDX.DirectWrite.Factory _fw;
-        SwapChain2 _sc; Bitmap1 _target; public IntPtr WaitHandle; readonly IntPtr _hwnd;
+        SwapChain2 _sc; Bitmap1 _target;  readonly IntPtr _hwnd;
         public int PxW, PxH; public float S = 1, W, H;             // 가상 높이 720 기준 배율 · 가상 크기
         SolidColorBrush _b; readonly Dictionary<long, TextFormat> _fmt = new Dictionary<long, TextFormat>();
         public string Font = "Malgun Gothic"; public int Generation; public string Adapter = "";
@@ -52,14 +52,14 @@ namespace StackNow
                         var d = new SwapChainDescription1
                         {
                             Width = Math.Max(8, w), Height = Math.Max(8, h), Format = Format.B8G8R8A8_UNorm, SampleDescription = new SampleDescription(1, 0), Usage = Usage.RenderTargetOutput,
-                            BufferCount = 2, SwapEffect = SwapEffect.FlipDiscard, Scaling = Scaling.None, AlphaMode = SharpDX.DXGI.AlphaMode.Ignore, Flags = SwapChainFlags.FrameLatencyWaitAbleObject,
+                            BufferCount = 3, SwapEffect = SwapEffect.FlipDiscard, Scaling = Scaling.None, AlphaMode = SharpDX.DXGI.AlphaMode.Ignore, Flags = SwapChainFlags.None,
                         };
                         using (var s1 = new SwapChain1(f, Dev, _hwnd, ref d)) _sc = s1.QueryInterface<SwapChain2>();
                         f.MakeWindowAssociation(_hwnd, WindowAssociationFlags.IgnoreAll);
                     }
                 }
             }
-            _sc.MaximumFrameLatency = 1; WaitHandle = _sc.FrameLatencyWaitableObject;
+            using (var d1 = Dev.QueryInterface<SharpDX.DXGI.Device1>()) d1.MaximumFrameLatency = 1;
             C.TextAntialiasMode = SharpDX.Direct2D1.TextAntialiasMode.Grayscale;
             _b = new SolidColorBrush(C, new C4(1, 1, 1, 1));
             MakeTarget(w, h);
@@ -76,15 +76,19 @@ namespace StackNow
         {
             if (w < 8 || h < 8 || (w == PxW && h == PxH)) return;
             C.Target = null; _target.Dispose();
-            _sc.ResizeBuffers(0, w, h, Format.Unknown, SwapChainFlags.FrameLatencyWaitAbleObject);
+            _sc.ResizeBuffers(0, w, h, Format.Unknown, SwapChainFlags.None);
             MakeTarget(w, h);
         }
 
+        /// <summary>마지막으로 내보낸 화면 번호 · 화면에 실제로 나온 번호와 시각 (지연 재기)</summary>
+        public int PresentId => _sc.LastPresentCount; public bool Shown(out int id, out long qpc) { try { var s = _sc.FrameStatistics; id = s.PresentCount; qpc = s.SyncQPCTime; return true; } catch { id = 0; qpc = 0; return false; } }
+
         public void Begin(C4 clear) { C.BeginDraw(); C.Transform = _base; _ox = _oy = 0; C.Clear(clear); }
+        // 간격 0 으로 내보냄: 창 관리자가 다음 주사 때 가장 새 화면을 가져가므로 찢어지지 않고, 줄을 서지 않아 지연이 짧음 (간격 1 은 3~4 화면이 대기열에 쌓였음)
         /// <summary>그리기 끝 + 화면에 내보내기. 그래픽 장치를 잃으면 다시 만듦</summary>
-        public void End(bool vsync = true)
+        public void End()
         {
-            try { C.EndDraw(); _sc.Present(vsync ? 1 : 0, PresentFlags.None); }
+            try { C.EndDraw(); _sc.Present(0, PresentFlags.None); }
             catch (SharpDXException e) when (e.ResultCode == SharpDX.DXGI.ResultCode.DeviceRemoved || e.ResultCode == SharpDX.DXGI.ResultCode.DeviceReset || e.ResultCode.Code == unchecked((int)0x8899000C)) { NowKit.Kit.Log("그래픽 장치 다시 만들기: " + e.ResultCode); int w = PxW, h = PxH; Free(); Create(w, h); }
         }
         public void Offset(float x, float y) { _ox = x; _oy = y; C.Transform = new RawMatrix3x2(S, 0, 0, S, x * S, y * S); }
@@ -180,7 +184,6 @@ namespace StackNow
         void Free()
         {
             _b?.Dispose(); if (C != null) C.Target = null; _target?.Dispose(); C?.Dispose(); _d2?.Dispose(); _f2?.Dispose(); _sc?.Dispose(); Dev?.Dispose();
-            if (WaitHandle != IntPtr.Zero) { CloseHandle(WaitHandle); WaitHandle = IntPtr.Zero; }
         }
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
         public void Dispose() { foreach (var l in _lay.Values) l.Dispose(); foreach (var f in _fmt.Values) f.Dispose(); Free(); _fw?.Dispose(); }

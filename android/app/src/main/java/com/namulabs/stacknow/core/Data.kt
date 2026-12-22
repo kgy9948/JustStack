@@ -1,8 +1,8 @@
 // tools/port_data.py 가 src/Core 에서 만듦 — 직접 고치지 말 것
 package com.namulabs.stacknow.core
 
-class Puzzle(val kind: String, val w: Int, val board: String, val pieces: String, val answer: String, val c1: Int = 0, val c2: Int = 0, val c3: Int = 0, val rift: Boolean = false) {
-    fun config(i: Int) = Config(mode = Mode.Puzzle, index = i, width = w, gravity = Gravity.None, rift = false, grain = kind != "plain", previews = 6)
+class Puzzle(val kind: String, val w: Int, val board: String, val pieces: String, val answer: String, val c1: Int = 0, val c2: Int = 0, val c3: Int = 0, val rift: Boolean = false, val set: SetKind = SetKind.Full) {
+    fun config(i: Int) = Config(set = set, mode = Mode.Puzzle, index = i, width = w, gravity = Gravity.None, rift = false, grain = kind != "plain", previews = 6)
     fun apply(g: Game) { Setup.apply(g, board, pieces, c1, c2, c3, rift); g.begin() }
     companion object { fun solved(g: Game) = g.phase != Phase.Clearing && g.topRow() < 0 }
 }
@@ -11,7 +11,7 @@ class Lesson(val title: String, val text: String, val pieces: String, val answer
     fun apply(g: Game) { Setup.apply(g, board, pieces, c1, c2, c3, rift); if (age > 0) g.slots[0] = Slot(Setup.parse("Os"), age); g.begin() }
 }
 object Setup {
-    fun parse(t: String) = Piece("23vIOTSZPQVU".indexOf(t[0]), " wts*o".indexOf(t[1]))
+    fun parse(t: String) = Piece(if (t[0] == '#') t.substring(1, t.length - 1).toInt() else "23vIOTSZPQVU".indexOf(t[0]), " wts*o".indexOf(t.last()))
     fun apply(g: Game, board: String, pieces: String, c1: Int, c2: Int, c3: Int, rift: Boolean) { g.fixedQueue = true; g.hasPiece = false; g.queue.clear(); pieces.split(' ').forEach { g.queue.add(parse(it)) }; g.load(board); g.charge[1] = c1; g.charge[2] = c2; g.charge[3] = c3; g.riftOn = rift; g.riftCount = 99 }
 }
 object Data {
@@ -51,6 +51,49 @@ object Data {
         Puzzle(kind = "crush", w = 6, board = ".swwww/.wwsss/wwwt.t", pieces = "Qt 3w Tt vs", answer = "0.1 1.0 C2.3 1.0", c3 = 18),
         Puzzle(kind = "crush", w = 8, board = "ww..s.ww/.w..w.ww/....w.w./t.wws.ww", pieces = "Pw 3s Ow It", answer = "1.2 0.2 C0.4 <0.4", c3 = 18),
         Puzzle(kind = "plain", w = 6, board = "....../....../w..t../s..t..", pieces = "2t Os Pw Iw Qs", answer = "0.1 0.4 2.0 H0.3 0.0"),
+        Puzzle(kind = "plain", w = 6, board = "....../s...../s.s..w", pieces = "St #12w", answer = "0.3 2.1", set = SetKind.Four),
+        Puzzle(kind = "plain", w = 6, board = ".....t/.s..tt", pieces = "St #12t", answer = "0.2 2.0", set = SetKind.Four),
+        Puzzle(kind = "tilt", w = 6, board = "...s../wwww../wwww.t", pieces = "#12w Iw", answer = "1.4 <0.2", c1 = 18, set = SetKind.Four),
+        Puzzle(kind = "tilt", w = 6, board = "..w.../..tw.w", pieces = "Os #12s", answer = "0.0 >2.0", c1 = 18, set = SetKind.Four),
+        Puzzle(kind = "crush", w = 8, board = "s.ttt.tt/t.tttttt", pieces = "Ow #13t", answer = "H1.5 C0.0", c3 = 18, set = SetKind.Four),
+        Puzzle(kind = "crush", w = 8, board = "wwww.t.s/wwww.t.t", pieces = "Ts #12w", answer = "C2.5 3.3", c3 = 18, set = SetKind.Four),
+        Puzzle(kind = "root", w = 6, board = "ww.t../ww.ttt", pieces = "#12w Tw", answer = "1.4 W0.1", c2 = 18, set = SetKind.Four),
+        Puzzle(kind = "root", w = 8, board = "sst...ts/swws..tt/ttwwt.tt", pieces = "St #12t", answer = "1.1 W0.3", c2 = 18, set = SetKind.Four),
+        Puzzle(kind = "bond", w = 8, board = "w.ww...t/wwwwww..", pieces = "Tw Iw", answer = "0.4 1.1", set = SetKind.Four),
+        Puzzle(kind = "bond", w = 8, board = "sss.ssss/.sss.sss", pieces = "Ts #13s", answer = "0.0 1.3", set = SetKind.Four),
+        Puzzle(kind = "plain", w = 6, board = "t...../ttwwt.", pieces = "Ts Iw #13t", answer = "H0.2 H2.0 2.3", set = SetKind.Four),
+        Puzzle(kind = "plain", w = 6, board = "tt..../tsw.t.", pieces = "Iw #12s Tw", answer = "0.0 3.4 2.2", set = SetKind.Four),
+        Puzzle(kind = "plain", w = 6, board = "...w../...t../.w.ttt", pieces = "#12t Ot #13t", answer = "2.0 0.4 2.0", set = SetKind.Four),
+        Puzzle(kind = "plain", w = 6, board = "....ww/s...ws/s...ww", pieces = "Pw #24t", answer = "2.1 2.0", set = SetKind.Five),
+        Puzzle(kind = "plain", w = 8, board = "st....../ss....ww", pieces = "Ps #24w", answer = "0.2 2.4", set = SetKind.Five),
+        Puzzle(kind = "tilt", w = 6, board = "s..tt./s..sss", pieces = "#22s Us", answer = "0.1 <0.3", c1 = 18, set = SetKind.Five),
+        Puzzle(kind = "tilt", w = 6, board = "t..tt./ttw.t.", pieces = "Vt #22t", answer = "0.0 <0.3", c1 = 18, set = SetKind.Five),
+        Puzzle(kind = "crush", w = 6, board = "w...wt/ww.www/w..wws", pieces = "#15s Qw", answer = "C0.1 2.1", c3 = 18, set = SetKind.Five),
+        Puzzle(kind = "crush", w = 6, board = "..sstt/..tsst", pieces = "#22s #14w", answer = "1.0 C0.0", c3 = 18, set = SetKind.Five),
+        Puzzle(kind = "root", w = 8, board = "..t.t.ts/s.sswwtt/s.ssssst", pieces = "#22t Qs", answer = "2.3 W0.1", c2 = 18, set = SetKind.Five),
+        Puzzle(kind = "root", w = 6, board = "tt.tt./ttttt.", pieces = "#16t #15w", answer = "3.0 W2.2", c2 = 18, set = SetKind.Five),
+        Puzzle(kind = "bond", w = 8, board = "tt..t.ss/.t..t.tt", pieces = "#22t #24t", answer = "0.1 3.4", set = SetKind.Five),
+        Puzzle(kind = "bond", w = 8, board = ".t...t.t/ttt..t.t", pieces = "Ut #16t", answer = "1.3 1.6", set = SetKind.Five),
+        Puzzle(kind = "plain", w = 6, board = "..ttt./..tww./..tww.", pieces = "#15s #24t Ut", answer = "3.4 H1.0 2.0", set = SetKind.Five),
+        Puzzle(kind = "plain", w = 6, board = "s.s.../sss.../sst.t.", pieces = "#24t Vw Qs", answer = "H1.3 H2.0 3.4", set = SetKind.Five),
+        Puzzle(kind = "plain", w = 6, board = "t...../t.s...", pieces = "Ps #17w #21t", answer = "H0.2 0.0 2.3", set = SetKind.Five),
+        Puzzle(kind = "rift", w = 12, board = ".....s.s...w/...sss.ss..s", pieces = "Ps Qs #18s", answer = "2.8 0.0 2.3", rift = true, set = SetKind.Five),
+        Puzzle(kind = "rift", w = 12, board = "......ts...w/......tttttw", pieces = "#20w #21w #23w", answer = "2.7 0.5 0.9", rift = true, set = SetKind.Five),
+        Puzzle(kind = "plain", w = 6, board = ".....s/s....s", pieces = "#29s vs", answer = "0.2 2.0", set = SetKind.Six),
+        Puzzle(kind = "plain", w = 6, board = "tt...s/ws..ws", pieces = "#28t Qs", answer = "0.0 2.2", set = SetKind.Six),
+        Puzzle(kind = "tilt", w = 6, board = "....wt/tw..t.", pieces = "Zt #83t", answer = "<0.2 1.3", c1 = 18, set = SetKind.Six),
+        Puzzle(kind = "tilt", w = 6, board = "t.w.../t.ttw./t.ttt.", pieces = "Ps #51t", answer = "H1.1 <2.3", c1 = 18, set = SetKind.Six),
+        Puzzle(kind = "crush", w = 8, board = "sst..www/swwwww.s", pieces = "3s #47s", answer = "HC2.3 0.3", c3 = 18, set = SetKind.Six),
+        Puzzle(kind = "crush", w = 8, board = "st..tw.s/sss.ttss", pieces = "Pt #54t", answer = "C1.5 1.2", c3 = 18, set = SetKind.Six),
+        Puzzle(kind = "root", w = 8, board = "tstt.wss/tt.wwwss", pieces = "#71t Zt", answer = "1.3 W0.0", c2 = 18, set = SetKind.Six),
+        Puzzle(kind = "root", w = 6, board = "ttttss/ssss.w", pieces = "Zt #38t", answer = "0.0 W0.0", c2 = 18, set = SetKind.Six),
+        Puzzle(kind = "bond", w = 8, board = "....tttt/ttt..tt.", pieces = "#78t It", answer = "0.0 0.4", set = SetKind.Six),
+        Puzzle(kind = "bond", w = 8, board = "....s.../s...ssss", pieces = "2s #62s", answer = "0.2 0.0", set = SetKind.Six),
+        Puzzle(kind = "plain", w = 6, board = "ssss../twwt.t", pieces = "#31w 3w #40w", answer = "0.0 H1.4 0.2", set = SetKind.Six),
+        Puzzle(kind = "plain", w = 6, board = ".t..../.ttw../tttt..", pieces = "#49w Ts #52t", answer = "1.3 H1.0 2.3", set = SetKind.Six),
+        Puzzle(kind = "plain", w = 6, board = "tt...w/ttt..t", pieces = "#31s #66s Qt", answer = "H3.3 H0.0 2.2", set = SetKind.Six),
+        Puzzle(kind = "rift", w = 12, board = "tss.twwwt.s./ttw.wwwwt.ww", pieces = "Ut #74w #52w", answer = "H2.5 1.9 2.3", rift = true, set = SetKind.Six),
+        Puzzle(kind = "rift", w = 12, board = "t.........../s..s.s......", pieces = "#64s 2w #33s", answer = "H0.1 H0.0 0.4", rift = true, set = SetKind.Six),
     )
     val lessons = arrayOf(
         Lesson(title = "옮기고 내리기", grain = false, text = "조각을 옮겨 빈자리에 놓고, 바로 내리기로 떨어뜨리세요. 흐린 그림자가 떨어질 자리입니다. 가로 열두 칸이 차면 줄이 지워집니다.", goalText = "줄 하나 지우기", board = "wtswts..wtsw", pieces = "2t Ow Tt", goal = { g -> g.lines >= 1 }, answer = "0.6"),

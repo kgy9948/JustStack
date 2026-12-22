@@ -16,6 +16,7 @@ class ParityTest {
         for (f in fs) { val r = Replay.load(f.inputStream()); val p = Player(r); if (!p.matches()) bad.add("${f.name} ${r.cfg.key()} tick ${p.s.me.tick}/${r.ticks} score ${p.s.me.score}/${r.score}") }
         assertEquals("", bad.joinToString("\n"))
     }
+    @Test fun pcReplaysMatch2() { val bad = File("src/test/resources/snr2").listFiles()!!.filter { it.name.endsWith(".snr") }.also { assertTrue(it.size >= 48) }.filter { !Player(Replay.load(it.inputStream())).matches() }.map { it.name }; assertEquals("[]", bad.toString()) }
     @Test fun saveLoad() {
         for (f in dir.listFiles()!!.take(8)) { val a = Replay.load(f.inputStream()); val o = ByteArrayOutputStream(); a.save(o); val b = Replay.load(ByteArrayInputStream(o.toByteArray())); assertEquals(a.cfg, b.cfg); assertEquals(a.log.size, b.log.size); assertTrue(b.matches2()); assertEquals(a.whenMs, b.whenMs) }
     }

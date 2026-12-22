@@ -66,7 +66,7 @@ namespace StackNow.Tests
             return null;
         }
 
-        static Puzzle Random(Random r, string kind, int n)
+        static Puzzle Random(Random r, string kind, int n, SetKind set)
         {
             int w = kind == "rift" ? 12 : kind == "bond" ? 8 : r.Next(2) == 0 ? 6 : 8, rows = kind == "rift" ? 2 : 2 + r.Next(n > 3 ? 3 : 2);
             var g = new char[rows, w]; int fill = kind == "tilt" ? 55 : kind == "root" || kind == "crush" ? 78 : 62;
@@ -79,21 +79,22 @@ namespace StackNow.Tests
                     g[y, x] = on ? "wts"[r.Next(100) < (kind == "bond" ? 85 : 55) ? near : r.Next(3)] : '.';
                 }
             var sb = new StringBuilder(); for (int y = rows - 1; y >= 0; y--) { for (int x = 0; x < w; x++) sb.Append(g[y, x]); if (y > 0) sb.Append('/'); }
-            var bag = Enumerable.Range(0, 12).OrderBy(_ => r.Next()).Take(n).Select(s => Puzzle.Name(new Piece(s, (Grain)(1 + r.Next(3)))));
-            return new Puzzle { Kind = kind, W = w, Board = sb.ToString(), Pieces = string.Join(" ", bag), C1 = kind == "tilt" ? 18 : 0, C2 = kind == "root" ? 18 : 0, C3 = kind == "crush" ? 18 : 0, Rift = kind == "rift" };
+            var pool = set == SetKind.Four || set == SetKind.Five ? Spec.Bags[(int)set] : Enumerable.Range(0, 12).ToArray(); int sixes = set == SetKind.Six ? (n + 1) / 2 : 0;
+            var bag = pool.OrderBy(_ => r.Next()).Take(n - sixes).Concat(Enumerable.Range(Spec.Six0, 60).OrderBy(_ => r.Next()).Take(sixes)).OrderBy(_ => r.Next()).Select(s => Puzzle.Name(new Piece(s, (Grain)(1 + r.Next(3)))));
+            return new Puzzle { Kind = kind, W = w, Board = sb.ToString(), Pieces = string.Join(" ", bag), C1 = kind == "tilt" ? 18 : 0, C2 = kind == "root" ? 18 : 0, C3 = kind == "crush" ? 18 : 0, Rift = kind == "rift", Set = set };
         }
         static Game New(Puzzle p, bool grain = true) { var c = p.Config(0); if (!grain) c.GrainOn = false; var g = new Game(c); p.Apply(g); return g; }
 
         public static void Run(string[] a)
         {
             // puzzles <종류> <조각 수> <몇 개>  · 여러 종류를 동시에 돌릴 수 있음
-            string kind = a[1]; int n = int.Parse(a[2]), want = int.Parse(a[3]); var found = new List<string>(); var end = DateTime.UtcNow.AddSeconds(45); int tried = 0;
+            string kind = a[1]; int n = int.Parse(a[2]), want = int.Parse(a[3]); var set = a.Length > 4 ? (SetKind)Enum.Parse(typeof(SetKind), a[4]) : SetKind.Full; var found = new List<string>(); var end = DateTime.UtcNow.AddSeconds(45); int tried = 0;
             {
-                var r = new Random(1000 * n + kind.Length * 13 + kind[0]);
+                var r = new Random(1000 * n + kind.Length * 13 + kind[0] + 7777 * (int)set);
                 while (DateTime.UtcNow < end && found.Count < want)
                 {
                     tried++;
-                    var p = Random(r, kind, n); var g = New(p); if (g.BondCount > 0 && kind != "bond") continue; if (g.G.All(b => b == 0) || g.G.Take(p.W).Count(b => b != 0) == p.W) continue;
+                    var p = Random(r, kind, n, set); var g = New(p); if (g.BondCount > 0 && kind != "bond") continue; if (g.G.All(b => b == 0) || g.G.Take(p.W).Count(b => b != 0) == p.W) continue;
                     if (kind == "plain" || kind == "rift") { int cells = g.G.Count(b => b != 0) + p.Pieces.Split(' ').Sum(t => Spec.Cells[Puzzle.Parse(t).Shape][0].Length); if (cells % (kind == "rift" ? 6 : p.W) != 0) continue; }
                     var c = new Ctx { Limit = 60000, Skills = true }; var s = Solve(g, c, n); if (s == null || s.Count < n) continue;
                     if (kind == "tilt" && !s.Any(m => m.Contains("<") || m.Contains(">")) || kind == "root" && !s.Any(m => m.Contains("W")) || kind == "crush" && !s.Any(m => m.Contains("C"))) continue;
@@ -103,7 +104,7 @@ namespace StackNow.Tests
                         var c2 = new Ctx { Limit = 60000, Skills = false }; var g2 = New(p, kind != "bond"); if (kind == "rift") g2.RiftOn = false;
                         if (Solve(g2, c2, n) != null || c2.Nodes > c2.Limit) continue;
                     }
-                    found.Add($"            new Puzzle {{ Kind = \"{p.Kind}\", W = {p.W}, Board = \"{p.Board}\", Pieces = \"{p.Pieces}\", Answer = \"{string.Join(" ", s)}\"{(p.C1 > 0 ? ", C1 = 18" : "")}{(p.C2 > 0 ? ", C2 = 18" : "")}{(p.C3 > 0 ? ", C3 = 18" : "")}{(p.Rift ? ", Rift = true" : "")} }},");
+                    found.Add($"            new Puzzle {{ Kind = \"{p.Kind}\", W = {p.W}, Board = \"{p.Board}\", Pieces = \"{p.Pieces}\", Answer = \"{string.Join(" ", s)}\"{(p.C1 > 0 ? ", C1 = 18" : "")}{(p.C2 > 0 ? ", C2 = 18" : "")}{(p.C3 > 0 ? ", C3 = 18" : "")}{(p.Rift ? ", Rift = true" : "")}{(p.Set != SetKind.Full ? ", Set = SetKind." + p.Set : "")} }},");
                 }
             }
             Console.Error.WriteLine($"{kind} {n}: {found.Count}/{want} (tried {tried})"); foreach (var f in found) Console.WriteLine(f);

@@ -22,7 +22,9 @@ class Bot(skill: Int, seed: Long) {
         if (g.cfg.grain && skill >= 2) useSkills(g)
         tap(g, Act.Hard)
     }
-    private fun tap(g: Game, a: Act) { g.press(a); g.release(a) }
+    /** 입력을 기록하며 두게 할 때 (시험) */
+    @JvmField var press: ((Act, Boolean) -> Unit)? = null
+    private fun tap(g: Game, a: Act) { val p = press; if (p != null) { p(a, true); p(a, false) } else { g.press(a); g.release(a) } }
 
     private fun useSkills(g: Game) {
         if (g.charge[2] >= Spec.COST && !g.rootArmed) {
@@ -57,7 +59,7 @@ class Bot(skill: Int, seed: Long) {
     private fun search(g: Game, shape: Int, grain: Int, hold: Boolean, into: ArrayList<Plan>) {
         for (r in 0 until 4) {
             if (r > 0 && dup[shape][r]) continue
-            for (x in -4 until g.w) {
+            for (x in -5 until g.w) {
                 if (!drop(rows, tmp, g.w, shape, r, x, g.riftOn)) continue; val y = dropY
                 var s = (if (fourWide) (if (half > 0) 100.0 else 0.0) else lineValue(half)) + eval(tmp, g.w, fourWide)
                 if (g.cfg.grain && skill >= 3) for (p in Spec.cells[shape][r]) { val px = x + (p and 7); val py = y + (p shr 3); s += 0.12 * (touch(g, px - 1, py, grain) + touch(g, px + 1, py, grain) + touch(g, px, py - 1, grain)) }
@@ -67,16 +69,16 @@ class Bot(skill: Int, seed: Long) {
     }
     private fun touch(g: Game, x: Int, y: Int, a: Int) = if (x < 0 || y < 0 || x >= g.w || y >= Game.H) 0 else if (g.g[g.at(x, y)] == a) 1 else 0
     private fun bestOf(from: IntArray, w: Int, shape: Int, rift: Boolean): Double {
-        var b = -1e9; for (r in 0 until 4) { if (r > 0 && dup[shape][r]) continue; for (x in -4 until w) if (drop(from, tmp2, w, shape, r, x, rift)) b = max(b, (if (fourWide) (if (half > 0) 100.0 else 0.0) else lineValue(half)) + eval(tmp2, w, fourWide)) }; return b
+        var b = -1e9; for (r in 0 until 4) { if (r > 0 && dup[shape][r]) continue; for (x in -5 until w) if (drop(from, tmp2, w, shape, r, x, rift)) b = max(b, (if (fourWide) (if (half > 0) 100.0 else 0.0) else lineValue(half)) + eval(tmp2, w, fourWide)) }; return b
     }
     private fun hit(rows: IntArray, b: IntArray, x: Int, y: Int): Boolean {
-        for (k in 0 until 5) { if (b[k] == 0) continue; if (y + k < 0) return true; val m = if (x >= 0) b[k] shl x else b[k] ushr -x; if (y + k < rows.size && (rows[y + k] and m) != 0) return true }; return false
+        for (k in 0 until 6) { if (b[k] == 0) continue; if (y + k < 0) return true; val m = if (x >= 0) b[k] shl x else b[k] ushr -x; if (y + k < rows.size && (rows[y + k] and m) != 0) return true }; return false
     }
     private fun drop(rows: IntArray, to: IntArray, w: Int, shape: Int, r: Int, x: Int, rift: Boolean): Boolean {
         half = 0; dropY = 0; val full = (1 shl w) - 1; val b = bits[shape][r]
-        for (k in 0 until 5) { if (b[k] == 0) continue; if (x < 0 && (b[k] and ((1 shl -x) - 1)) != 0) return false; val m = if (x >= 0) b[k] shl x else b[k] ushr -x; if ((m and full.inv()) != 0) return false }
+        for (k in 0 until 6) { if (b[k] == 0) continue; if (x < 0 && (b[k] and ((1 shl -x) - 1)) != 0) return false; val m = if (x >= 0) b[k] shl x else b[k] ushr -x; if ((m and full.inv()) != 0) return false }
         var y = Spec.VISIBLE; if (hit(rows, b, x, y)) return false; while (!hit(rows, b, x, y - 1)) y--; dropY = y; rows.copyInto(to)
-        for (k in 0 until 5) if (b[k] != 0 && y + k < rows.size) to[y + k] = to[y + k] or (if (x >= 0) b[k] shl x else b[k] ushr -x)
+        for (k in 0 until 6) if (b[k] != 0 && y + k < rows.size) to[y + k] = to[y + k] or (if (x >= 0) b[k] shl x else b[k] ushr -x)
         if (!rift) { var d = 0; for (i in to.indices) if (to[i] == full) half += 2 else to[d++] = to[i]; while (d < to.size) to[d++] = 0 }
         else {
             val lo = (1 shl w / 2) - 1; val hi = full and lo.inv(); var d1 = 0; var d2 = 0
@@ -86,7 +88,7 @@ class Bot(skill: Int, seed: Long) {
     }
 
     companion object {
-        private val bits = Array(Spec.COUNT) { s -> Array(4) { r -> IntArray(5).also { a -> for (p in Spec.cells[s][r]) a[p shr 3] = a[p shr 3] or (1 shl (p and 7)) } } }
+        private val bits = Array(Spec.COUNT) { s -> Array(4) { r -> IntArray(6).also { a -> for (p in Spec.cells[s][r]) a[p shr 3] = a[p shr 3] or (1 shl (p and 7)) } } }
         private val dup = Array(Spec.COUNT) { s -> val seen = HashSet<Set<Int>>(); BooleanArray(4) { r -> val c = Spec.cells[s][r]; val mx = c.minOf { it and 7 }; val my = c.minOf { it shr 3 }; !seen.add(c.map { (it and 7) - mx + ((it shr 3) - my) * 8 }.toSet()) } }
         /** 높이 · 덮인 빈칸 · 울퉁불퉁함 */
         fun eval(rows: IntArray, w: Int, four: Boolean): Double {

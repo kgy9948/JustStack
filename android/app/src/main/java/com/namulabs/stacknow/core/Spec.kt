@@ -20,8 +20,25 @@ object Spec {
         ".##/##./...", "##./.##/...", "##./###/...", ".##/###/...", "#../#../###", "#.#/###/...",
         "..#/###/...", "#../###/...", "...../...../#####/...../.....", "...#/####/..../....", "#.../####/..../....", "##../.###/..../....", "..##/###./..../....",
         ".##/##./.#.", "##./.##/.#.", "###/.#./.#.", "#../##./.##", ".#./###/.#.", "..#./####/..../....", ".#../####/..../....", "##./.#./.##", ".##/.#./##.",
+        // <six>
+        "....../....../######/....../....../......", "###/###/...", "..../####/##../....", "..../##../####/....",
+        "..../####/#.#./....", "..../###./#.##/....", "..../####/#..#/....", "...../#####/#..../...../.....",
+        "..../#.##/###./....", "..../#.#./####/....", "...../#..../#####/...../.....", "..../####/.##./....",
+        "..../###./.###/....", "...../#####/.#.../...../.....", "...../##.../.####/...../.....", "...../#####/..#../...../.....",
+        "...../###../..###/...../.....", "...../#####/...#./...../.....", "..../.###/###./....", "...../.####/##.../...../.....",
+        "...../..###/###../...../.....", "###/##./#..", "##./###/#..", "###/#../##.",
+        "##./#../###", "####/#.../#.../....", "#../###/##.", "#.#/###/#..",
+        "#../###/#.#", "#.../####/#.../....", "#.../#.../####/....", "##./###/.#.",
+        "##./##./.##", "##./###/..#", "#.#/###/.#.", "#.../####/.#../....",
+        "#.../##../.###/....", "#.../####/..#./....", "#.../###./..##/....", "#.../####/...#/....",
+        "####/.#../.#../....", "##../.###/.#../....", "##../.#../.###/....", "##../.###/..#./....",
+        "##../.##./..##/....", "####/..#./..#./....", "###./..##/..#./....", ".###/##../#.../....",
+        ".#../####/#.../....", "..##/###./#.../....", "..#./####/#.../....", "...#/####/#.../....",
+        ".###/##../.#../....", ".#../####/.#../....", ".#../####/..#./....", "..##/###./.#../....",
+        "..#./####/.#../....", "..##/###./..#./....", ".###/.#../##../....", "..##/.##./##../....",
+        // </six>
     )
-    val COUNT = art.size; const val BASE = 12
+    val COUNT = art.size; const val BASE = 12; const val SIX0 = 28; const val SIX_PER = 8
     val box = IntArray(COUNT) { art[it].split('/').size }
 
     /** 조각 · 회전 → 칸마다 x + y * 8 (y 는 위로) */
@@ -37,7 +54,7 @@ object Spec {
     /** 가방에 들어가는 조각 (SetKind 순서) */
     val bags = arrayOf(
         IntArray(12) { it }, IntArray(8) { it }, intArrayOf(3, 5, 6, 7, 8, 9, 10, 11), intArrayOf(3, 4, 5, 6, 7, 12, 13), intArrayOf(6, 7, 12, 13, 6, 7, 12, 13),
-        intArrayOf(8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27),
+        intArrayOf(8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27), IntArray(12) { it },
     )
     val kicks = arrayOf(
         intArrayOf(0, 0), intArrayOf(1, 0), intArrayOf(-1, 0), intArrayOf(0, -1), intArrayOf(1, -1), intArrayOf(-1, -1), intArrayOf(0, 1), intArrayOf(1, 1), intArrayOf(-1, 1),
@@ -59,13 +76,15 @@ class Rng(seed: Long, raw: Boolean = false) {
 enum class Mode { Endless, Sprint, Timed, Four, Survive, Puzzle, Versus, Practice, Lesson, Quad, Penta }
 enum class Act { Left, Right, Soft, Hard, Cw, Ccw, Flip, Hold, Slot, Water, Wood, Stone, Shake, Split }
 enum class Gravity { Normal, Slow, Fast, Instant, None }
-enum class SetKind { Full, Small, Big, Four, Zig, Five }
+enum class SetKind { Full, Small, Big, Four, Zig, Five, Six }
 
 /** 한 판의 모든 규칙. 다시 보기에 그대로 저장 */
 data class Config(
     var mode: Mode = Mode.Endless, var seed: Long = 1, var width: Int = 12, var grain: Boolean = true, var rift: Boolean = true, var mirror: Boolean = false, var fade: Boolean = false, var flow: Boolean = false,
     var noHold: Boolean = false, var touch: Boolean = false, var gravity: Gravity = Gravity.Normal, var set: SetKind = SetKind.Full, var previews: Int = 5, var goal: Int = 30, var seconds: Int = 120, var foe: Int = 2, var index: Int = 0,
     var challenge: Boolean = true, var das: Int = 36, var arr: Int = 6, var softArr: Int = 6,
+    // 규칙 2: 0.01 ms · 1초에 몇 칸 × 100 (0 = 즉시)
+    var rule: Int = 2, var das100: Int = 15000, var move100: Int = 4000, var soft100: Int = 4000,
 ) {
     fun key(): String = mode.name + when (mode) { Mode.Sprint -> "$goal"; Mode.Timed -> "$seconds"; Mode.Versus -> "$foe"; Mode.Puzzle -> "$index"; else -> "" } + "|" + variant()
     fun variant(): String {
@@ -74,7 +93,7 @@ data class Config(
     }
     val endless get() = mode == Mode.Endless || mode == Mode.Quad || mode == Mode.Penta
     companion object {
-        fun setOk(m: Mode, s: SetKind) = when (m) { Mode.Quad -> s == SetKind.Four || s == SetKind.Zig; Mode.Penta -> s == SetKind.Five; Mode.Four -> s != SetKind.Five; else -> true }
+        fun setOk(m: Mode, s: SetKind) = when (m) { Mode.Quad -> s == SetKind.Four || s == SetKind.Zig; Mode.Penta -> s == SetKind.Five; else -> true }
         fun of(m: Mode) = Config(mode = m).apply {
             if (m == Mode.Four) { width = 4; grain = false; rift = false }
             if (m == Mode.Quad) set = SetKind.Four; if (m == Mode.Penta) set = SetKind.Five

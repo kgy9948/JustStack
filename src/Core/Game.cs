@@ -46,7 +46,7 @@ namespace StackNow.Core
         public bool FixedQueue, FreeHold;                           // 퍼즐 · 연습
         public readonly List<Event> Events = new List<Event>(64);
         // 입력
-        readonly bool[] _down = new bool[14]; int _dir, _das, _arr; int _preRot; bool _preHold;
+        readonly bool[] _down = new bool[14]; int _dir, _das, _arr, _soft; int _preRot, _preX; bool _preHold; List<int> _six = new List<int>();
 
         public Game(Config c)
         {
@@ -71,7 +71,7 @@ namespace StackNow.Core
                 Removed = Removed, LastGain = LastGain, Score = Score, Tucks = Tucks, Cleans = Cleans, Dissolved = Dissolved, Skills = Skills, Echoes = Echoes, BestEcho = BestEcho, SentTotal = SentTotal, Inputs = Inputs, MaxLines = MaxLines,
                 _turnHalf = _turnHalf, _turnMelt = _turnMelt, _turnCells = _turnCells, _turnTuck = _turnTuck, MirrorLeft = MirrorLeft, RiseLeft = RiseLeft, RiseTotal = RiseTotal, _hole = _hole, OutAttack = OutAttack, Rng = Rng, RiseRng = RiseRng, _nextId = _nextId, FixedQueue = FixedQueue, FreeHold = FreeHold, _hand = _hand, Pips = Pips, PipGain = PipGain, RubLeft = RubLeft, RubAt = RubAt, _rubGrain = _rubGrain, _rubHold = _rubHold,
             };
-            g.Queue.AddRange(Queue); g.Incoming.AddRange(Incoming);
+            g._six.AddRange(_six); g.Queue.AddRange(Queue); g.Incoming.AddRange(Incoming);
             return g;
         }
 
@@ -85,13 +85,25 @@ namespace StackNow.Core
             if (FixedQueue) return;
             while (Queue.Count < want)
             {
-                var bag = Spec.Bags[(int)Cfg.Set]; int n = bag.Length;
+                var bag = Spec.Bags[(int)Cfg.Set]; if (Cfg.Set == SetKind.Six) bag = WithSix(bag); int n = bag.Length;
                 var s = new int[n]; var g = new int[n];
                 int off = n % 3 == 0 ? 0 : Rng.Next(3);
                 for (int i = 0; i < n; i++) { s[i] = bag[i]; g[i] = 1 + (i + off) % 3; }
                 for (int i = n - 1; i > 0; i--) { int j = Rng.Next(i + 1); int t = s[i]; s[i] = s[j]; s[j] = t; j = Rng.Next(i + 1); t = g[i]; g[i] = g[j]; g[j] = t; }
                 for (int i = 0; i < n; i++) Queue.Add(new Piece(s[i], Cfg.GrainOn ? (Grain)g[i] : (Grain)(1 + s[i] % 3)));
             }
+        }
+
+        /// <summary>여섯 칸 조각은 60가지를 섞어 두고 차례로 여덟 개씩</summary>
+        int[] WithSix(int[] b)
+        {
+            var r = new int[b.Length + Spec.SixPer]; Array.Copy(b, r, b.Length);
+            for (int i = 0; i < Spec.SixPer; i++)
+            {
+                if (_six.Count == 0) { for (int k = Spec.Six0; k < Spec.Count; k++) _six.Add(k); for (int k = _six.Count - 1; k > 0; k--) { int j = Rng.Next(k + 1), t = _six[k]; _six[k] = _six[j]; _six[j] = t; } }
+                r[b.Length + i] = _six[_six.Count - 1]; _six.RemoveAt(_six.Count - 1);
+            }
+            return r;
         }
 
         void StartFour()
@@ -134,17 +146,19 @@ namespace StackNow.Core
         {
             Cur = p; R = 0; HasPiece = true; _fall = 0; _lock = 0; _resets = 0; _up = 0; Grounded = false; _lastRot = false;
             int n = Spec.Box[p.Shape]; X = (W - n + (W - n) % 2 * (Facing > 0 ? 1 : -1)) / 2;
-            int low = 9; foreach (var c in Spec.Cells[p.Shape][0]) low = Math.Min(low, c.Y);
+            if (Spec.Wide[p.Shape] > W) R = 1;           // 판보다 넓은 조각은 세워서
+            int low = 9; foreach (var c in Spec.Cells[p.Shape][R]) low = Math.Min(low, c.Y);
             Y = Spec.Visible - low; _lowest = Y;
-            if (_preRot != 0) { int d = _preRot; _preRot = 0; if (Fits(p.Shape, d & 3, X, Y)) R = d & 3; }
+            if (_preRot != 0) { int d = (R + _preRot) & 3; _preRot = 0; if (Fits(p.Shape, d & 3, X, Y)) R = d & 3; }
             if (!Fits(p.Shape, R, X, Y)) { if (Fits(p.Shape, R, X, Y + 1)) Y++; else { GameOver(); return; } }
             int f = FallNow(); if (f != 0 && f != int.MaxValue && Fits(p.Shape, R, X, Y - 1)) Y--;
             CheckGround(false);
+            if (_preX != 0) { int k = _preX; _preX = 0; for (; k != 0 && TryMove(Math.Sign(k)); k -= Math.Sign(k)) { } }
         }
 
         /// <summary>연습: 지금 조각을 바꿈</summary>
         public void SetPiece(Piece p) { if (Phase == Phase.Play && HasPiece) Enter(p); }
-        public float FallPart { get { int f = FallNow(); if (_down[(int)Act.Soft]) f = Math.Min(f, Cfg.SoftArr); return f <= 1 || f == int.MaxValue || Grounded || Phase != Phase.Play ? 0 : (float)_fall / f; } }
+        public float FallPart { get { int f = FallNow(); if (_down[(int)Act.Soft]) { if (Cfg.Rule >= 2) return Phase != Phase.Play || Grounded || Cfg.Soft100 == 0 ? 0 : Math.Min(1, _soft / 24000f); f = Math.Min(f, Cfg.SoftArr); } return f <= 1 || f == int.MaxValue || Grounded || Phase != Phase.Play ? 0 : (float)_fall / f; } }
         public int CrushSink() { int y = GhostY(), k = 0; for (; k < Spec.CrushDepth; k++) foreach (var p in Spec.Cells[Cur.Shape][R]) if (y - k + p.Y - 1 < 0) return k; return k; }
         public bool Held(Act a) => _down[(int)a];
 
@@ -209,7 +223,7 @@ namespace StackNow.Core
             if (a == Act.Left || a == Act.Right)
             {
                 _dir = a == Act.Left ? -1 : 1; Facing = _dir; _das = 0; _arr = 0;
-                if (Phase == Phase.Play && TryMove(_dir)) Emit(Ev.Move);
+                if (Phase == Phase.Play) { if (TryMove(_dir)) Emit(Ev.Move); } else if (Cfg.Rule >= 2 && Phase == Phase.Clearing && Math.Abs(_preX + _dir) < W) _preX += _dir;   // 지우는 동안 누른 이동은 다음 조각에
                 return;
             }
             if (Phase == Phase.Clearing)
@@ -473,7 +487,7 @@ namespace StackNow.Core
             Score += pts; LastGain += pts;
             if (Wave > 1) { Echoes++; BestEcho = Math.Max(BestEcho, Wave); }
             Emit(Ev.Wave, Wave, half, extra);
-            WaitTotal = Wait = !Cfg.GrainOn ? 0 : Wave == 1 && extra == 0 ? 30 : 66;
+            WaitTotal = Wait = !Cfg.GrainOn ? 0 : Cfg.Rule >= 2 ? (Wave > 1 ? 24 : extra > 0 ? 12 : 0) : Wave == 1 && extra == 0 ? 30 : 66;
             Phase = Phase.Clearing;
             if (Wait == 0) FinishWave();
             return true;
@@ -641,14 +655,35 @@ namespace StackNow.Core
             }
             if (Rubbing) { if (--_rubHold <= 0) RubEnd(); return; }      // 문지르는 동안은 조각이 멈춤 (최대 2초)
             // 옆으로 누르고 있기
-            if (_dir != 0 && _das >= Cfg.Das)
+            bool soft = _down[(int)Act.Soft];
+            if (Cfg.Rule >= 2)
+            {
+                // 한 틱 = 1/240초. 속도는 1/100칸 단위로 쌓아 24000 마다 한 칸 → 소수점 속도가 그대로 나옴
+                if (_dir != 0 && _das * 100000L >= Cfg.Das100 * 240L)
+                {
+                    bool m = false; if (Cfg.Move100 == 0) while (TryMove(_dir)) m = true;
+                    else { if (_arr == 0) _arr = 24000; else _arr += Cfg.Move100; while (_arr >= 24000) { _arr -= 24000; if (TryMove(_dir)) m = true; else _arr %= 24000; } if (_arr == 0) _arr = 1; }
+                    if (m) Emit(Ev.Move);
+                }
+            }
+            else if (_dir != 0 && _das >= Cfg.Das)
             {
                 if (Cfg.Arr == 0) { bool m = false; while (TryMove(_dir)) m = true; if (m) Emit(Ev.Move); }
                 else if (_arr-- <= 0) { if (TryMove(_dir)) Emit(Ev.Move); _arr = Cfg.Arr - 1; }
             }
             // 내려오기
-            int f = FallNow(); if (_down[(int)Act.Soft]) f = Math.Min(f, Cfg.SoftArr);
-            if (f == 0) { bool m = false; while (Fits(Cur.Shape, R, X, Y - 1)) { Y--; m = true; } if (m) { _lastRot = false; CheckGround(true); } _fall = 0; }
+            int f = FallNow(); if (Cfg.Rule < 2) { if (soft) f = Math.Min(f, Cfg.SoftArr); }
+            else if (soft && Cfg.Soft100 == 0) f = 0;
+            else if (soft && (f == int.MaxValue || (f != 0 && 24000L < (long)f * Cfg.Soft100)))
+            {
+                // 천천히 내리기: 누르는 순간 한 칸, 그 뒤로 정한 속도
+                if (_soft == 0) _soft = 24000; else _soft += Cfg.Soft100; bool m = false;
+                while (_soft >= 24000) { _soft -= 24000; if (Fits(Cur.Shape, R, X, Y - 1)) { Y--; m = true; } } if (_soft == 0) _soft = 1; _fall = 0;
+                if (m) { _lastRot = false; CheckGround(true); } f = -1;
+            }
+            if (!soft) _soft = 0;
+            if (f < 0) { }
+            else if (f == 0) { bool m = false; while (Fits(Cur.Shape, R, X, Y - 1)) { Y--; m = true; } if (m) { _lastRot = false; CheckGround(true); } _fall = 0; }
             else if (f != int.MaxValue)
             {
                 if (Fits(Cur.Shape, R, X, Y - 1)) { if (++_fall >= f) { _fall = 0; Y--; _lastRot = false; CheckGround(true); } }
