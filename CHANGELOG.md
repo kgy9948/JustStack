@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 (2026-12-22) — 부팅 애니메이션 · Startup animation
+- **앱을 켤 때 짧은 부팅 애니메이션**: 조각이 떨어져 그릇에 쏙 들어갑니다. 이어서 로고 자리에서 원이 열리며 바로 앱 화면이 나옵니다 (약 1.5초)
+- **끄기**: 설정 › 화면 의 부팅 애니메이션 항목. 클릭하거나 키를 누르면 그때만 건너뜁니다. Windows 의 애니메이션 효과를 꺼 두었으면 나오지 않습니다
+- **Android 앱**에도 같은 애니메이션과 끄기 스위치 (설정). 화면을 누르면 건너뜁니다
+
+---
+- **A short startup animation**: a piece falls and fits into the bowl, then a circle opens from the logo onto the app (about 1.5 s)
+- **Turn it off** with the startup animation switch in Settings › Display. Click or press a key to skip it once. It does not play when animation effects are off in Windows
+- **The Android app** has the same animation and switch (in Settings). Tap the screen to skip it
+
 ## 1.0.0 (2026-12-22) — 첫 판 · First release
 - **결을 이어 녹이는 낙하 블록 퍼즐**: 전용 조각 12종과 12×22 판, 덩이 · 울림 · 기운 능력 세 가지 · 묵힌 조각과 덤 홀드 칸 · 갈라짐
 - **모드 10가지**: 끝없이 · 줄 빨리 지우기 · 제한 시간 · 네 칸 이어 지우기(도전 · 연습) · 4칸 조각만(일곱 가지 또는 S · L 모양만) · 5칸 조각만(펜토미노 열여덟 가지) · 버티기 · 대전(컴퓨터 5단계) · 퍼즐 35개 · 연습장, 그리고 규칙 섞기
