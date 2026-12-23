@@ -13,7 +13,10 @@ class Ui(val g: Gfx) {
     fun begin() { moving = false }
     fun end() { if (released) { active = null; dragging = false }; pressed = false; released = false }
 
+    /** 방금 그린 누를 곳의 가운데 (시험) */
+    val seen = HashMap<String, Pair<Float, Float>>()
     private fun hit(id: String, x: Float, y: Float, w: Float, h: Float): Boolean {
+        if (BuildConfig.DEBUG) seen[id] = x + w / 2 to y + h / 2
         val vis = clipY < 0 || (my >= clipY && my < clipB); val over = vis && mx >= x && mx < x + w && my >= y && my < y + h; if (over && pressed) active = id
         val c = released && active == id && over && !dragging; if (c) onClick(); return c
     }
@@ -32,6 +35,12 @@ class Ui(val g: Gfx) {
     fun choice(id: String, x: Float, y: Float, w: Float, name: String?, opts: List<String>, v: Int): Int {
         var o = v; val by = if (name != null) { g.text(name, x, y + 10, 14f, k.text, Al.L, 600); y + 24 } else y; g.round(x, by, w, 40f, 12f, k.panel2); val cw = w / opts.size
         for (i in opts.indices) { if (hit("$id$i", x + i * cw, by, cw, 40f)) o = i; if (o == i) g.round(x + i * cw + 3, by + 3, cw - 6, 34f, 10f, k.accent); g.fit(opts[i], x + (i + .5f) * cw, by + 20, 13.5f, cw - 12, if (o == i) k.onAccent else k.text, Al.C, if (o == i) 700 else 500) }; return o
+    }
+    /** ‹ 값 › 로 하나씩 넘기기. 높이 46. 돌려주는 값 = 넘긴 쪽 (-1 · 0 · 1) */
+    fun stepper(id: String, x: Float, y: Float, w: Float, name: String, value: String): Int {
+        val vw = min(230f, w * .6f); val vx = x + w - vw; g.fit(name, x, y + 22, 15f, w - vw - 10, k.text, Al.L, 600); g.round(vx, y + 3, vw, 38f, 11f, k.panel2); var d = 0
+        for (i in 0..1) { val bx = if (i == 0) vx else vx + vw - 44; if (hit("$id$i", bx, y, 44f, 44f)) d = i * 2 - 1; if (held("$id$i")) g.round(bx + 2, y + 5, 40f, 34f, 9f, mix(k.panel2, k.accent, .35f)); g.text(if (i == 0) "‹" else "›", bx + 22, y + 21, 20f, k.text, Al.C, 700) }
+        g.fit(value, vx + vw / 2, y + 22, 13.5f, vw - 92, k.text, Al.C, 700); return d
     }
     fun slider(id: String, x: Float, y: Float, w: Float, name: String, value: String, v: Float, lo: Float, hi: Float, step: Float): Float {
         g.fit(name, x, y + 12, 15f, w - 90, k.text, Al.L, 600); g.text(value, x + w, y + 12, 14f, k.sub, Al.R, 600); val ty = y + 38; hit(id, x - 6, ty - 18, w + 12, 36f); var o = v

@@ -97,8 +97,8 @@ namespace StackNow
                 {
                     foreach (var p in cs)
                     {
-                        int m = Tiles.Near(cs, p); float sx = Cx(G.X + p.X), sy = Cy(gy + p.Y - sink); var gc = k.Grain[(int)G.Cur.Grain]; if (gy + p.Y - sink >= hTop) continue;
-                        g.Rect(sx, sy, c, c, Gfx.A(gc, sink > 0 ? 0.36f : 0.16f)); float w = 1.6f; var ec = Gfx.A(gc, 0.85f); if ((m & 1) == 0) g.Rect(sx, sy, w, c, ec); if ((m & 2) == 0) g.Rect(sx + c - w, sy, w, c, ec); if ((m & 4) == 0) g.Rect(sx, sy, c, w, ec); if ((m & 8) == 0) g.Rect(sx, sy + c - w, c, w, ec);
+                        int m = Tiles.Near(cs, p); float sx = Cx(G.X + p.X), sy = Cy(gy + p.Y - sink);  if (gy + p.Y - sink >= hTop) continue;
+                        t.Ghost(g, k, sx, sy, c, G.Cur.Grain, m, sink > 0 ? 0.36f : 0.16f);
                         if (G.RootArmed) for (int q = 1; q <= Spec.RootDepth; q++) { int ry = gy - sink + p.Y - q; if (ry < 0 || G.Filled(G.X + p.X, ry) || Has(cs, p.X, p.Y - q)) break; g.Rect(Cx(G.X + p.X) + c * 0.2f, Cy(ry), c * 0.6f, c, Gfx.A(k.Grain[2], 0.45f)); }
                     }
                 }
@@ -110,8 +110,8 @@ namespace StackNow
             for (int i = _bits.Count - 1; i >= 0; i--)
             {
                 var b = _bits[i]; b.T += dt; if (b.T >= b.Life) { _bits.RemoveAt(i); continue; }
-                b.X += b.Vx * dt; b.Y += b.Vy * dt; if (b.S < 1) b.Vy += 900 * dt; _bits[i] = b; float q = Math.Max(0, b.T / b.Life), s = c * b.S;
-                if (b.S < 1) g.Round(b.X, b.Y, s, s, s * 0.3f, Gfx.A(k.Grain[(int)b.G], 1 - q)); else if (b.Melt) { float h = c * (1 - q * 0.55f); g.Round(b.X + c * q * 0.12f, b.Y + (c - h) + c * q * 0.8f, c * (1 - q * 0.24f), h, c * 0.3f, Gfx.A(k.Grain[(int)b.G], (1 - q) * 0.95f)); } else { float z = 1 - q; g.Rect(b.X, b.Y + c * (1 - z) / 2, c, c * z, Gfx.Mix(k.Grain[(int)b.G], new C4(1, 1, 1, 1), Opt.cCalm ? 0.1f : 0.55f * (1 - q))); }
+                b.X += b.Vx * dt; b.Y += b.Vy * dt; if (b.S < 1) b.Vy += Tiles.Fall(k.Fx) * dt; _bits[i] = b; float q = Math.Max(0, b.T / b.Life), s = c * b.S;
+                if (b.S < 1) Tiles.Spark(g, k, b.X, b.Y, s, b.G, q, (int)(b.Life * 9973)); else if (b.Melt) { float h = c * (1 - q * 0.55f); g.Round(b.X + c * q * 0.12f, b.Y + (c - h) + c * q * 0.8f, c * (1 - q * 0.24f), h, c * 0.3f, Gfx.A(k.Grain[(int)b.G], (1 - q) * 0.95f)); } else { float z = 1 - q; g.Rect(b.X, b.Y + c * (1 - z) / 2, c, c * z, Gfx.Mix(k.Grain[(int)b.G], new C4(1, 1, 1, 1), Opt.cCalm ? 0.1f : 0.55f * (1 - q))); }
             }
             if (_flash > 0.01f) g.Rect(X - _gap, top, Bw + _gap * 2, Bh, new C4(1, 1, 1, _flash * 0.35f));
             // 위험: 높이 쌓이면 위쪽이 붉어짐

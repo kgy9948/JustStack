@@ -53,6 +53,8 @@ namespace StackNow
             foc = Focus == id && KeyMode;
             return (hot && Released && _active == id) || (Focus == id && KeyMode && Accept);
         }
+        /// <summary>방금 그린 누를 곳의 가운데 (시험)</summary>
+        public bool At(string id, out float x, out float y) { int i = _items.FindIndex(q => q.Id == id); x = i < 0 ? 0 : _items[i].X + _items[i].W / 2; y = i < 0 ? 0 : _items[i].Y + _items[i].H / 2; return i >= 0; }
         float Anim(string id, bool on, float speed = 14) { _anim.TryGetValue(id, out float v); v += ((on ? 1 : 0) - v) * Math.Min(1, Dt * speed); return _anim[id] = v; }
         void FocusRing(float x, float y, float w, float h, float r) => G.Frame(x - 3, y - 3, w + 6, h + 6, r + 3, K.Accent, 2);
 
@@ -99,6 +101,13 @@ namespace StackNow
             }
             if (foc) { FocusRing(x, y, w, h, 9); if (NavX != 0) { v = Math.Max(0, Math.Min(opts.Length - 1, v + NavX)); _ate = true; } if (Accept) v = (v + 1) % opts.Length; }
             if (v != old) Sound?.Invoke(Snd.Click); return v != old;
+        }
+        /// <summary>‹ 값 › 로 하나씩 넘기기. 돌려주는 값 = 넘긴 쪽 (-1 · 0 · 1)</summary>
+        public int Stepper(string id, float x, float y, float w, string text, string val)
+        {
+            const float h = 40; bool hit = Reg(id, x, y, w, h, out bool hot, out bool foc); float a = Anim(id, hot || foc), bw = 34, vw = Math.Min(250, w * 0.45f), vx = x + w - vw - 6; G.Round(x, y, w, h, 9, Gfx.A(K.Panel2, a * 0.45f)); Label(x, y, w - vw - 14, h, text, null); G.Round(vx, y + 5, vw, 30, 8, K.Panel2);
+            int d = 0; for (int i = 0; i < 2; i++) { float bx = i == 0 ? vx : vx + vw - bw; bool ov = hot && Mx >= bx && Mx < bx + bw; if (ov) { G.Round(bx + 2, y + 7, bw - 4, 26, 7, Gfx.A(K.Edge, 0.8f)); if (hit) d = i * 2 - 1; } G.Text(i == 0 ? "‹" : "›", bx + bw / 2, y + 19, 18, K.Text, Al.Center, 700); }
+            if (hit && KeyMode) d = 1; if (foc) { FocusRing(x, y, w, h, 9); if (NavX != 0) { d = NavX; _ate = true; } } G.TextFit(val, vx + vw / 2, y + 20, 13, vw - bw * 2 - 8, K.Text, Al.Center, 700); if (d != 0) Sound?.Invoke(Snd.Click); return d;
         }
         public bool Slider(string id, float x, float y, float w, string text, string val, ref float v, float min, float max, float step, string sub = null)
         {

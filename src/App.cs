@@ -30,7 +30,7 @@ namespace StackNow
         public App()
         {
             NowBoot.Load = () => Kit.GetBool("boot.anim", true); NowBoot.Save = v => Kit.Set("boot.anim", v);
-            Shown += (s, e) => { if (!Hidden) NowBoot.Play(this, null, true, Skin.Dark ? System.Drawing.Color.FromArgb(0x14, 0x17, 0x1B) : System.Drawing.Color.FromArgb(0xF3, 0xF0, 0xE9)); };
+            Shown += (s, e) => { if (!Hidden) NowBoot.Play(this, null, true, System.Drawing.Color.FromArgb((int)(Skin.Bg.R * 255), (int)(Skin.Bg.G * 255), (int)(Skin.Bg.B * 255))); };
             I = this; Text = "StackNow"; AutoScaleMode = AutoScaleMode.None; BackColor = Kit.SystemDark ? System.Drawing.Color.FromArgb(0x14, 0x17, 0x1B) : System.Drawing.Color.FromArgb(0xF3, 0xF0, 0xE9); SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true); SetStyle(ControlStyles.OptimizedDoubleBuffer, false);
             try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Kit.ExePath); } catch { }
             float d = DeviceDpi / 96f; var wa = System.Windows.Forms.Screen.FromPoint(Cursor.Position).WorkingArea; MinimumSize = new System.Drawing.Size((int)(800 * d), (int)(520 * d));
@@ -38,23 +38,23 @@ namespace StackNow
         }
         public void ApplySkin()
         {
-            string t = Kit.Get("theme", "auto"); Skin = (t == "auto" ? Kit.SystemDark : t == "dark") ? Skin.DarkSkin : Skin.LightSkin; Kit.ApplyTheme();
+            string t = Kit.Get("theme", "auto"); Skin = Skin.Make(t == "auto" ? Kit.SystemDark : t == "dark", Shop.Use("theme"), Shop.Use("block"), Shop.Use("ghost"), Shop.Use("fx")); Kit.ApplyTheme();
             if (IsHandleCreated) ImmAssociateContext(Handle, IntPtr.Zero);   // 한글 입력 상태여도 글자 키가 입력기로 가지 않고 바로 옴
             int dark = Skin.Dark ? 1 : 0; if (IsHandleCreated) DwmSetWindowAttribute(Handle, 20, ref dark, 4);
         }
         [DllImport("imm32.dll")] static extern IntPtr ImmAssociateContext(IntPtr h, IntPtr c);
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
-        public void ApplySound() { Audio.Sfx = Opt.Sfx; Audio.Music = Opt.Music; }
+        public void ApplySound() { Audio.Sfx = Opt.Sfx; Audio.Music = Opt.Music; Audio.Song = Shop.Song(Shop.Use("bgm")); Audio.Pack = Shop.Pack(Shop.Use("sfx")); }
 
         [DllImport("avrt.dll", CharSet = CharSet.Unicode)] static extern IntPtr AvSetMmThreadCharacteristicsW(string task, ref uint index);
         public void Init()
         {
             try { uint ix = 0; AvSetMmThreadCharacteristicsW("Games", ref ix); } catch { }   // 다른 프로그램이 바빠도 화면 · 입력이 밀리지 않게
-            Opt.Migrate(); Input.Load(); Opt.Cache(); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; G = new Gfx(Handle, ClientSize.Width, ClientSize.Height); _vb = new Vblank(Handle); U.G = G; U.Sound = s => Audio.Play(s); ApplySkin(); ApplySound(); _last = Now;
+            Shop.Init(); Opt.Migrate(); Input.Load(); Opt.Cache(); System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; G = new Gfx(Handle, ClientSize.Width, ClientSize.Height); _vb = new Vblank(Handle); U.G = G; U.Sound = s => Audio.Play(s); ApplySkin(); ApplySound(); _last = Now;
         }
         protected override void OnLoad(EventArgs e)
         {
-            base.OnLoad(e); Init(); Audio.Start(); if (Cur == null) Go(Kit.GetBool("setup.done", false) ? (Screen)new HomeScreen() : new FirstRun());
+            base.OnLoad(e); Init(); Audio.Start(); if (Cur == null) Store.CheckNow(); Go(Kit.GetBool("setup.done", false) ? (Screen)new HomeScreen() : new FirstRun());
             if (Kit.GetBool("full", false)) SetFull(true); Frame(); Application.Idle += Idle;
             Updater.StateChanged += () => { }; if (Kit.GetBool("setup.done", false)) System.Threading.Tasks.Task.Run(() => Updater.CheckAsync(false));
         }
@@ -114,13 +114,14 @@ namespace StackNow
         /// <summary>화면 내용 (화면 밖 그림에도 같이 씀)</summary>
         public void Paint2(float dt)
         {
-            U.K = Skin; U.Dt = dt; Backdrop(dt); U.Begin(); Cur.Draw(dt); if (U.Cancel) { var c = Cur; U.Cancel = false; c.Back(); } U.End();
+            U.K = Skin; U.Dt = dt; Backdrop(dt); U.Begin(); Cur.Draw(dt); Toast.Draw(this, dt); if (U.Cancel) { var c = Cur; U.Cancel = false; c.Back(); } U.End();
             if (_fade > 0.01f) { G.Rect(0, 0, G.W, G.H, Gfx.A(Skin.Bg, _fade)); _fade -= dt * 7; }
         }
         float _bt; void Backdrop(float dt)
         {
+            if (!Opt.cCalm) _bt += dt * 0.12f; if (Skin.Back != 0) { Shop.Back(G, Skin, _bt, 0, 0, G.W, G.H); return; }
             // 나이테: 이 게임의 바탕 무늬
-            if (!Opt.cCalm) _bt += dt * 0.12f; float x = G.W * 0.93f, y = G.H * 1.02f; for (int i = 1; i < 17; i++) { float r = i * 46 + (float)Math.Sin(_bt * 3 + i * 0.9f) * 5; G.Ring(x, y, r, Gfx.A(Skin.Edge, Skin.Dark ? 0.34f : 0.5f), i % 4 == 0 ? 2.2f : 1.1f); }
+            float x = G.W * 0.93f, y = G.H * 1.02f; for (int i = 1; i < 17; i++) { float r = i * 46 + (float)Math.Sin(_bt * 3 + i * 0.9f) * 5; G.Ring(x, y, r, Gfx.A(Skin.Edge, Skin.Dark ? 0.34f : 0.5f), i % 4 == 0 ? 2.2f : 1.1f); }
         }
 
         // ═══════════ 게임패드 ═══════════

@@ -12,7 +12,15 @@ namespace StackNow
 {
     public sealed class Skin
     {
-        public bool Dark; public C4 Bg, Panel, Panel2, Edge, Text, Sub, Accent, OnAccent, Tray, Grid, Bad, Good; public C4[] Grain = new C4[6];
+        public bool Dark; public C4 Bg, Panel, Panel2, Edge, Text, Sub, Accent, OnAccent, Tray, Grid, Bad, Good; public C4[] Grain = new C4[6]; public int Style, Back, Ghost, Fx;   // 칸 모양 · 바탕 무늬
+        static readonly Dictionary<string, Skin> _made = new Dictionary<string, Skin>();
+        /// <summary>밝기 + 색 테마 + 블록 모양을 합친 것 (같은 조합이면 같은 것을 돌려줌)</summary>
+        public static Skin Make(bool dark, Item theme, Item block, Item ghost, Item fx)
+        {
+            string id = dark + theme.Id + block.Id + ghost.Id + fx.Id; if (_made.TryGetValue(id, out var k)) return k; k = (Skin)(dark ? DarkSkin : LightSkin).MemberwiseClone(); k.Grain = (C4[])k.Grain.Clone(); string d = dark ? "dark" : "light"; var t = theme.Hex(d); var b = block.Hex(d);
+            if (t != null) { k.Bg = Gfx.Hex(t[0]); k.Panel = Gfx.Hex(t[1]); k.Panel2 = Gfx.Hex(t[2]); k.Edge = Gfx.Hex(t[3]); k.Text = Gfx.Hex(t[4]); k.Sub = Gfx.Hex(t[5]); k.Accent = Gfx.Hex(t[6]); k.OnAccent = Gfx.Hex(t[7]); k.Tray = Gfx.Hex(t[8]); k.Grid = Gfx.Hex(t[9]); }
+            if (b != null) for (int i = 0; i < 3; i++) k.Grain[i + 1] = Gfx.Hex(b[i]); k.Style = (int)block.Num("style", 0); k.Back = (int)theme.Num("back", 0); k.Ghost = (int)ghost.Num("style", 0); k.Fx = (int)fx.Num("style", 0); return _made[id] = k;
+        }
         public static readonly Skin DarkSkin = new Skin
         {
             Dark = true, Bg = Gfx.Hex(0x14171B), Panel = Gfx.Hex(0x1D2126), Panel2 = Gfx.Hex(0x282D34), Edge = Gfx.Hex(0x363C45), Text = Gfx.Hex(0xEFEDE6), Sub = Gfx.Hex(0x9AA1AB), Accent = Gfx.Hex(0x4FBF9F), OnAccent = Gfx.Hex(0x0E1513),
@@ -30,12 +38,12 @@ namespace StackNow
     /// <summary>칸 그림 모음 (결 6 × 이웃 16 × 보통/덩이). 칸 크기 · 테마가 바뀌면 다시 그림</summary>
     public sealed class Tiles : IDisposable
     {
-        BitmapRenderTarget _rt; Bitmap _bmp; int _px, _gen; bool _dark, _strong; readonly System.Collections.Generic.Dictionary<int, System.Collections.Generic.KeyValuePair<BitmapRenderTarget, Bitmap>> _all = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.KeyValuePair<BitmapRenderTarget, Bitmap>>();
+        BitmapRenderTarget _rt; Bitmap _bmp; int _px, _gen; Skin _skin; bool _strong; readonly System.Collections.Generic.Dictionary<int, System.Collections.Generic.KeyValuePair<BitmapRenderTarget, Bitmap>> _all = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.KeyValuePair<BitmapRenderTarget, Bitmap>>();
         public void Prepare(Gfx g, Skin k, int px, bool strong)
         {
-            if (_rt != null && _px == px && _gen == g.Generation && _dark == k.Dark && _strong == strong) return;
-            if (_gen != g.Generation || _dark != k.Dark || _all.Count > 12) Dispose();   // 크기마다 하나씩 두고 다시 씀 (창 크기를 바꾸는 동안만 늘어남)
-            _px = px; _gen = g.Generation; _dark = k.Dark; _strong = strong; int t = px + 2, key = px * 2 + (strong ? 1 : 0); if (_all.TryGetValue(key, out var was)) { _rt = was.Key; _bmp = was.Value; return; }
+            if (_rt != null && _px == px && _gen == g.Generation && _skin == k && _strong == strong) return;
+            if (_gen != g.Generation || _skin != k || _all.Count > 12) Dispose();   // 크기마다 하나씩 두고 다시 씀 (창 크기를 바꾸는 동안만 늘어남)
+            _px = px; _gen = g.Generation; _skin = k; _strong = strong; int t = px + 2, key = px * 2 + (strong ? 1 : 0); if (_all.TryGetValue(key, out var was)) { _rt = was.Key; _bmp = was.Value; return; }
             _rt = g.Atlas(t * 16, t * 10); _rt.BeginDraw(); _rt.Clear(new C4(0, 0, 0, 0));
             using (var b = new SolidColorBrush(_rt, new C4(1, 1, 1, 1)))
                 for (int gr = 1; gr <= 5; gr++) for (int bond = 0; bond < 2; bond++) for (int m = 0; m < 16; m++) Tile(g, b, k, m * t + 1, ((gr - 1) * 2 + bond) * t + 1, px, (Grain)gr, m, bond == 1, strong);
@@ -46,8 +54,8 @@ namespace StackNow
         void Tile(Gfx g, SolidColorBrush b, Skin k, float x, float y, float s, Grain gr, int m, bool bond, bool strong)
         {
             bool L = (m & 1) != 0, R = (m & 2) != 0, U = (m & 4) != 0, D = (m & 8) != 0;
-            float gap = Math.Max(0.5f, s * 0.03f), l = x + (L ? 0 : gap), r = x + s - (R ? 0 : gap), t = y + (U ? 0 : gap), d = y + s - (D ? 0 : gap), q = s * 0.26f;
-            var c = k.Grain[(int)gr]; var fill = bond ? Gfx.Mix(c, new C4(1, 1, 1, 1), k.Dark ? 0.10f : 0.04f) : c;
+            float gap = Math.Max(0.5f, s * 0.03f), l = x + (L ? 0 : gap), r = x + s - (R ? 0 : gap), t = y + (U ? 0 : gap), d = y + s - (D ? 0 : gap), q = s * Corner[k.Style];
+            var c = k.Grain[(int)gr]; var fill = bond ? Gfx.Mix(c, new C4(1, 1, 1, 1), k.Dark ? 0.10f : 0.04f) : c; if (k.Style == 4) fill = Gfx.A(fill, 0.66f); if (k.Style == 5) fill = Gfx.Mix(Gfx.Hex(0x0A0C12), c, bond ? 0.34f : 0.18f);
             using (var geo = g.Path(p =>
             {
                 float a = !L && !U ? q : 0, bb = !R && !U ? q : 0, cc = !R && !D ? q : 0, dd = !L && !D ? q : 0;
@@ -58,13 +66,28 @@ namespace StackNow
             {
                 b.Color = fill; _rt.FillGeometry(geo, b);
                 _rt.PushAxisAlignedClip(new RF(l, t, r, d), AntialiasMode.Aliased);
-                Pattern(g, b, k, x, y, s, gr, strong);
+                if (k.Style == 6) Facets(g, b, x, y, s);
+                if (k.Style == 3) Dots(b, k, x, y, s, gr, strong); else Pattern(g, b, k, x, y, s, gr, strong);
+                if (k.Style == 4) { b.Color = new C4(1, 1, 1, 0.20f); using (var p = g.Path(z => { z.BeginFigure(new V2(x + s * 0.12f, y + s), FigureBegin.Filled); z.AddLine(new V2(x + s * 0.62f, y)); z.AddLine(new V2(x + s * 0.86f, y)); z.AddLine(new V2(x + s * 0.36f, y + s)); z.EndFigure(FigureEnd.Closed); })) _rt.FillGeometry(p, b); }
                 _rt.PopAxisAlignedClip();
             }
-            // 바깥 테두리만: 위는 밝게, 아래는 어둡게
-            var hi = new C4(1, 1, 1, k.Dark ? 0.34f : 0.55f); var lo = new C4(0, 0, 0, k.Dark ? 0.30f : 0.20f); float w = Math.Max(1, s * 0.055f), e = q * 0.75f;
-            b.Color = hi; if (!U) _rt.DrawLine(new V2(L ? x : l + e, t + w / 2), new V2(R ? x + s : r - e, t + w / 2), b, w);
-            b.Color = lo; if (!D) _rt.DrawLine(new V2(L ? x : l + e, d - w / 2), new V2(R ? x + s : r - e, d - w / 2), b, w);
+            // 바깥 테두리만 (이웃과 이어진 쪽은 비움)
+            float e = q * 0.75f; void Side(C4 col, float w, int which, float inset = 0)
+            {
+                b.Color = col; float o = w / 2 + inset; if (!U && (which & 4) != 0) _rt.DrawLine(new V2(L ? x : l + e, t + o), new V2(R ? x + s : r - e, t + o), b, w); if (!D && (which & 8) != 0) _rt.DrawLine(new V2(L ? x : l + e, d - o), new V2(R ? x + s : r - e, d - o), b, w);
+                if (!L && (which & 1) != 0) _rt.DrawLine(new V2(l + o, U ? y : t + e), new V2(l + o, D ? y + s : d - e), b, w); if (!R && (which & 2) != 0) _rt.DrawLine(new V2(r - o, U ? y : t + e), new V2(r - o, D ? y + s : d - e), b, w);
+            }
+            var hi = new C4(1, 1, 1, k.Dark ? 0.34f : 0.55f); var lo = new C4(0, 0, 0, k.Dark ? 0.30f : 0.20f); float one = Math.Max(1, s * 0.055f);
+            switch (k.Style)
+            {
+                case 1: Side(new C4(1, 1, 1, 0.55f), Math.Max(1, s * 0.12f), 4, s * 0.09f); Side(new C4(0, 0, 0, 0.16f), Math.Max(1, s * 0.14f), 8); break;
+                case 2: Side(new C4(0, 0, 0, 0.22f), Math.Max(1, s * 0.035f), 15); break;
+                case 3: Side(hi, Math.Max(1, s * 0.11f), 5); Side(lo, Math.Max(1, s * 0.11f), 10); break;
+                case 4: Side(Gfx.Mix(c, new C4(1, 1, 1, 1), k.Dark ? 0.55f : 0.25f), one, 15); break;
+                case 5: Side(Gfx.A(c, 0.28f), Math.Max(2, s * 0.22f), 15); Side(c, Math.Max(1, s * 0.09f), 15); break;
+                case 7: Side(Gfx.Hex(k.Dark ? 0xE8BF55 : 0xB8871B), Math.Max(1, s * 0.09f), 15); Side(new C4(1, 1, 1, 0.45f), Math.Max(1, s * 0.03f), 4); break;
+                default: Side(hi, one, 4); Side(lo, one, 8); break;
+            }
             if (bond)
             {
                 // 덩이: 바깥 둘레를 두껍게 감쌈
@@ -75,11 +98,26 @@ namespace StackNow
         }
         static ArcSegment Q(float x, float y, float r) => new ArcSegment { Point = new V2(x, y), Size = new SharpDX.Size2F(r, r), SweepDirection = SweepDirection.Clockwise, ArcSize = ArcSize.Small };
 
+        // 칸 모양: 0 기본 1 젤리 2 색종이 3 픽셀 4 유리 5 네온 6 보석 7 금테
+        static readonly float[] Corner = { 0.26f, 0.42f, 0.05f, 0, 0.18f, 0.22f, 0.10f, 0.26f };
+        void Facets(Gfx g, SolidColorBrush b, float x, float y, float s)
+        {
+            float m = s * 0.30f; void F(C4 c, params float[] p) { b.Color = c; using (var q = g.Path(z => { z.BeginFigure(new V2(x + p[0], y + p[1]), FigureBegin.Filled); for (int i = 2; i < p.Length; i += 2) z.AddLine(new V2(x + p[i], y + p[i + 1])); z.EndFigure(FigureEnd.Closed); })) _rt.FillGeometry(q, b); }
+            F(new C4(1, 1, 1, 0.34f), 0, 0, s, 0, s - m, m, m, m); F(new C4(1, 1, 1, 0.14f), 0, 0, m, m, m, s - m, 0, s); F(new C4(0, 0, 0, 0.14f), s, 0, s, s, s - m, s - m, s - m, m); F(new C4(0, 0, 0, 0.30f), 0, s, m, s - m, s - m, s - m, s, s);
+        }
+        /// <summary>픽셀 무늬: 6 × 6 도트로 그린 물결 · 나이테 · 돌</summary>
+        static readonly string[] Bits = { "", "......" + ".##..#" + "#..##." + "......" + ".##..#" + "#..##.", ".####." + "#....#" + "#.##.#" + "#.##.#" + "#....#" + ".####.", "##...." + "###..." + ".....#" + "...###" + ".#..##" + "......", "", "#....." + "....#." + "......" + ".#...." + "......" + "....#." };
+        void Dots(SolidColorBrush b, Skin k, float x, float y, float s, Grain gr, bool strong)
+        {
+            if (gr == Grain.Wild) { for (int i = 0; i < 3; i++) { b.Color = k.Grain[1 + i]; float w = s / 4; _rt.FillRectangle(new RF(x + s * (0.17f + i * 0.21f), y + s * 0.38f, x + s * (0.17f + i * 0.21f) + w, y + s * 0.38f + w), b); } return; }
+            string m = Bits[(int)gr]; float a = strong ? 0.7f : 0.24f; b.Color = gr == Grain.Water ? new C4(1, 1, 1, a) : new C4(0, 0, 0, a); float c = s / 6; for (int i = 0; i < 36; i++) if (m[i] == '#') _rt.FillRectangle(new RF(x + i % 6 * c, y + i / 6 * c, x + (i % 6 + 1) * c, y + (i / 6 + 1) * c), b);
+        }
+
         /// <summary>결 무늬: 물결은 흐르는 두 줄, 나뭇결은 나이테, 돌결은 깎인 면. 색을 못 가려도 무늬로 구별됨</summary>
         void Pattern(Gfx g, SolidColorBrush b, Skin k, float x, float y, float s, Grain gr, bool strong)
         {
             float a = strong ? 0.75f : 0.28f, w = Math.Max(1, s * (strong ? 0.10f : 0.065f));
-            var dark = strong ? new C4(0, 0, 0, a) : new C4(0, 0, 0, a * 0.8f); var light = strong ? new C4(1, 1, 1, a) : new C4(1, 1, 1, a);
+            var dark = strong ? new C4(0, 0, 0, a) : new C4(0, 0, 0, a * 0.8f); var light = new C4(1, 1, 1, a); if (k.Style == 5 && gr != Grain.Wild) { dark = Gfx.A(k.Grain[(int)gr], strong ? 0.95f : 0.55f); light = dark; }
             switch (gr)
             {
                 case Grain.Water:
@@ -92,7 +130,7 @@ namespace StackNow
                     foreach (float r in new[] { 0.16f, 0.36f, 0.56f }) _rt.DrawEllipse(new Ellipse(new V2(x + s * 0.5f, y + s * 0.5f), s * r * 0.8f, s * r), b, w);
                     break;
                 case Grain.Stone:
-                    b.Color = new C4(1, 1, 1, a * 0.7f);
+                    b.Color = k.Style == 5 ? Gfx.A(light, light.A * 0.6f) : new C4(1, 1, 1, a * 0.7f);
                     using (var p = g.Path(q => { q.BeginFigure(new V2(x + s * 0.14f, y + s * 0.62f), FigureBegin.Filled); q.AddLine(new V2(x + s * 0.44f, y + s * 0.14f)); q.AddLine(new V2(x + s * 0.60f, y + s * 0.58f)); q.EndFigure(FigureEnd.Closed); })) _rt.FillGeometry(p, b);
                     b.Color = dark;
                     using (var p = g.Path(q => { q.BeginFigure(new V2(x + s * 0.60f, y + s * 0.58f), FigureBegin.Filled); q.AddLine(new V2(x + s * 0.88f, y + s * 0.34f)); q.AddLine(new V2(x + s * 0.74f, y + s * 0.86f)); q.EndFigure(FigureEnd.Closed); })) _rt.FillGeometry(p, b);
@@ -118,6 +156,31 @@ namespace StackNow
             float ox = cx - (x0 + x1) / 2 * cell, oy = cy + (y0 + y1) / 2 * cell;
             foreach (var c in cs) Draw(g, ox + c.X * cell, oy - (c.Y + 1) * cell, cell, p.Grain, Near(cs, c), false, a);
         }
+        /// <summary>떨어질 자리 한 칸 (모양은 상점에서 고름). fill = 칠하는 진하기</summary>
+        public void Ghost(Gfx g, Skin k, float x, float y, float c, Grain gr, int m, float fill)
+        {
+            var col = k.Ghost == 5 ? Gfx.Hex(k.Dark ? 0xF0C95C : 0x96690C) : k.Grain[(int)gr]; float w = k.Ghost == 1 || k.Ghost == 5 ? 2.6f : 1.6f; bool heavy = fill > 0.3f;
+            if (k.Ghost == 2) Draw(g, x, y, c, gr, m, false, heavy ? 0.6f : 0.36f); else if (k.Ghost != 1 || heavy) g.Rect(x, y, c, c, Gfx.A(col, k.Ghost >= 3 && !heavy ? 0.09f : fill)); var ec = Gfx.A(col, 0.85f);
+            if (k.Ghost == 3) { float n = c * 0.28f, q = c * 0.08f, r = x + c - q, d = y + c - q; x += q; y += q; g.Rect(x, y, n, 2, ec); g.Rect(x, y, 2, n, ec); g.Rect(r - n, y, n, 2, ec); g.Rect(r - 2, y, 2, n, ec); g.Rect(x, d - 2, n, 2, ec); g.Rect(x, d - n, 2, n, ec); g.Rect(r - n, d - 2, n, 2, ec); g.Rect(r - 2, d - n, 2, n, ec); return; }
+            if (k.Ghost == 4) { g.Dot(x + c / 2, y + c / 2, c * 0.17f, ec); return; }
+            if ((m & 1) == 0) g.Rect(x, y, w, c, ec); if ((m & 2) == 0) g.Rect(x + c - w, y, w, c, ec); if ((m & 4) == 0) g.Rect(x, y, c, w, ec); if ((m & 8) == 0) g.Rect(x, y + c - w, c, w, ec);
+        }
+        /// <summary>지울 때 튀는 가루 하나. q = 지나온 만큼(0~1), n = 가루마다 다른 수</summary>
+        public static void Spark(Gfx g, Skin k, float x, float y, float s, Grain gr, float q, int n)
+        {
+            var c = Gfx.A(k.Grain[(int)gr], 1 - q);
+            switch (k.Fx)
+            {
+                case 1: g.Ring(x + s / 2, y + s / 2, s * (0.45f + q * 0.35f), c, 1.8f); g.Dot(x + s * 0.35f, y + s * 0.35f, s * 0.1f, Gfx.A(k.Text, (1 - q) * 0.6f)); break;
+                case 2: { float a = q * 5 + n; g.Dot(x + s / 2, y + s / 2, s * 0.42f, c); g.Dot(x + s / 2 + (float)Math.Cos(a) * s * 0.4f, y + s / 2 + (float)Math.Sin(a) * s * 0.4f, s * 0.3f, c); break; }
+                case 3: { float r = s * (0.5f + 0.5f * (float)Math.Abs(Math.Sin(q * 9 + n))), cx = x + s / 2, cy = y + s / 2; g.Line(cx - r, cy, cx + r, cy, c, 2); g.Line(cx, cy - r, cx, cy + r, c, 2); g.Dot(cx, cy, s * 0.2f, Gfx.A(k.Text, 1 - q)); break; }
+                case 4: { float w = s * (0.25f + 0.75f * (float)Math.Abs(Math.Cos(q * 10 + n))); g.Rect(x + (s - w) / 2, y, w, s * 0.6f, Gfx.A(k.Grain[1 + (n & 0xFFFF) % 3], 1 - q)); break; }
+                case 5: g.Dot(x + s / 2, y + s / 2, s * (0.18f + (n & 3) * 0.06f), Gfx.A(Gfx.Hex(k.Dark ? 0xF0C95C : 0x96690C), 1 - q)); break;
+                default: g.Round(x, y, s, s, s * 0.3f, c); break;
+            }
+        }
+        /// <summary>가루가 떨어지는 세기 (물거품은 떠오름)</summary>
+        public static float Fall(int fx) => fx == 1 ? -260 : fx == 2 ? 160 : fx == 3 ? 60 : fx == 4 ? 420 : 900;
         public static int Near(Pt[] cs, Pt c) { int m = 0; foreach (var o in cs) { if (o.Y == c.Y && o.X == c.X - 1) m |= 1; if (o.Y == c.Y && o.X == c.X + 1) m |= 2; if (o.X == c.X && o.Y == c.Y + 1) m |= 4; if (o.X == c.X && o.Y == c.Y - 1) m |= 8; } return m; }
         public void Dispose() { foreach (var e in _all.Values) { e.Value.Dispose(); e.Key.Dispose(); } _all.Clear(); _bmp = null; _rt = null; }
     }

@@ -15,7 +15,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Product>StackNow</Product>
     <Company>NAMU.LABS</Company>
     <AssemblyTitle>StackNow</AssemblyTitle>
@@ -41,6 +41,7 @@
   <ItemGroup>
     <Compile Remove="docs\**;bin\**;obj\**;tests\**;branding\**" />
     <EmbeddedResource Include="src\i18n_en.tsv" LogicalName="i18n_en.tsv" />
+    <EmbeddedResource Include="src\shop.tsv" LogicalName="shop.tsv" />
     <EmbeddedResource Include="src\Kit\kit.i18n_en.tsv" LogicalName="kit.i18n_en.tsv" />
   </ItemGroup>
   <ItemGroup>

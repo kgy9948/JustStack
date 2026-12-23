@@ -64,7 +64,7 @@ namespace StackNow
         public static int Finish(Session s, out string file)
         {
             file = null; var g = s.Me; var t = Sub("total"); void Add(string k, double v) { t[k] = (t.TryGetValue(k, out var o) && o is double d ? d : 0) + v; } void Max(string k, double v) { t[k] = Math.Max(t.TryGetValue(k, out var o) && o is double d ? d : 0, v); }
-            Add("plays", 1); Add("plays." + s.Cfg.Mode, 1); Add("ticks", g.Tick); Add("pieces", g.Pieces); Add("lines", g.HalfLines / 2.0); Add("melted", g.Dissolved); Add("echoes", g.Echoes); Add("skills", g.Skills); Add("tucks", g.Tucks); Add("cleans", g.Cleans); Max("streak", g.BestStreak); Max("echo", g.BestEcho); if (s.Cfg.Mode == Mode.Versus) { if (s.Cfg.Foe == 0) Add(s.Winner == 1 ? "uwins" : s.Winner == 2 ? "uloss" : "udraw", 1); else if (s.Winner == 1) Add("wins", 1); }
+            Add("plays", 1); Add("plays." + s.Cfg.Mode, 1); Add("ticks", g.Tick); Add("pieces", g.Pieces); Add("lines", g.HalfLines / 2.0); Add("melted", g.Dissolved); Add("echoes", g.Echoes); Add("skills", g.Skills); Add("tucks", g.Tucks); Add("cleans", g.Cleans); Max("streak", g.BestStreak); Max("echo", g.BestEcho); if (s.Winner == 1 && s.Cfg.Foe > 0) Max("foe", s.Cfg.Foe); if (s.Cfg.Mode == Mode.Versus) { if (s.Cfg.Foe == 0) Add(s.Winner == 1 ? "uwins" : s.Winner == 2 ? "uloss" : "udraw", 1); else if (s.Winner == 1) Add("wins", 1); }
             int rank = 0;
             try
             {
@@ -80,7 +80,7 @@ namespace StackNow
                     Sub("best")[key] = l.Take(5).Select(r => (object)MiniJson.O("v", r.Value, "s", (double)r.Score, "l", (double)r.Lines, "t", (double)r.Ticks, "w", r.When.ToString("s"), "r", r.Replay)).ToList();
                 }
             }
-            Prune(); Save(); return rank;
+            LastCoins = Catalog.Coins(g, s.Winner == 1); Coins += LastCoins; CheckAch(); Prune(); Save(); return rank;
         }
         /// <summary>다시 보기: 기록에 걸린 것은 남기고, 나머지는 최근 40개만</summary>
         static void Prune()
@@ -89,8 +89,35 @@ namespace StackNow
         }
         public static double Total(string k) => Sub("total").TryGetValue(k, out var o) && o is double d ? d : 0;
         public static bool Done(string kind, int i) => Sub(kind).ContainsKey(i.ToString()); public static int DoneCount(string kind) => Sub(kind).Count; public static int PuzzlesDone(SetKind f) => Enumerable.Range(0, PuzzleList.All.Length).Count(i => PuzzleList.All[i].Set == f && Done("puzzle", i));
-        public static void MarkDone(string kind, int i) { Sub(kind)[i.ToString()] = true; Save(); }
-        public static void Wipe() { _d = new Dictionary<string, object>(); Save(); try { foreach (var f in Directory.GetFiles(ReplayDir, "*.snr")) File.Delete(f); } catch { } }
+        public static void MarkDone(string kind, int i) { Sub(kind)[i.ToString()] = true; var paid = Sub("paid"); if (!paid.ContainsKey(kind + i)) { paid[kind + i] = true; Coins += kind == "puzzle" ? Catalog.PuzzleCoins : Catalog.LessonCoins; } CheckAch(); Save(); }
+        /// <summary>기록만 지움: 코인 · 산 물건 · 달성한 도전과제는 남김</summary>
+        public static void Wipe() { foreach (var kind in new[] { "puzzle", "lesson" }) foreach (var k in Ever(kind).ToList()) Sub("paid")[k] = true; Sub("shop")["xp"] = Catalog.Xp(k => k == "puzzle" || k == "lesson" ? 0 : Stat(k)) + Math.Max(0, MiniJson.Num(Sub("shop"), 0, "xp")); var n = new Dictionary<string, object>(); foreach (var k in new[] { "shop", "owned", "ach", "paid" }) n[k] = Sub(k); _d = n; Save(); try { foreach (var f in Directory.GetFiles(ReplayDir, "*.snr")) File.Delete(f); } catch { } }
+
+        // ═══════════ 상점 · 도전과제 ═══════════
+        public static int LastCoins;
+        public static int Coins { get { double v = MiniJson.Num(Sub("shop"), Catalog.StartCoins, "coins"); return v >= 0 && v <= 9999999 ? (int)v : v > 0 ? 9999999 : 0; } private set => Sub("shop")["coins"] = (double)value; }
+        public static bool Owned(Item i) => i.Price == 0 || (i.Price > 0 ? Sub("owned").ContainsKey(i.Id) : i.Need != null ? AchDone(i.Need) : PaidLevel >= i.Level);
+        public static bool Buy(Item i) { if (i.Price <= 0 || Owned(i) || Coins < i.Price) return false; Coins -= i.Price; Sub("owned")[i.Id] = DateTime.Now.ToString("s"); CheckAch(); Save(); return true; }
+        public static bool AchDone(string id) => Sub("ach").ContainsKey(id); public static int AchCount => Catalog.Achs.Count(a => AchDone(a.Id));
+        public static double Stat(string k)
+        {
+            switch (k)
+            {
+                case "puzzle": case "lesson": return DoneCount(k); case "owned": return Catalog.Items.Count(i => i.Price > 0 && Owned(i)); case "gifts": return Catalog.Items.Count(i => i.Price < 0 && Owned(i)); case "achs": return AchCount; case "level": return PaidLevel; case "hours": return Total("ticks") / 240 / 3600;
+                case "modes": return Menu.Modes.Count(m => Total("plays." + m) > 0); case "score": return Keys.SelectMany(Top).Select(r => (double)r.Score).DefaultIfEmpty(0).Max(); case "survive": return Keys.Where(q => q.StartsWith("Survive")).SelectMany(Top).Select(r => r.Value / 240).DefaultIfEmpty(0).Max(); default: return Total(k);
+            }
+        }
+        /// <summary>경험치: 지금 통계 + 기록을 지우기 전에 모은 것</summary>
+        public static double Xp => Catalog.Xp(k => k == "puzzle" || k == "lesson" ? Ever(k).Count() : Stat(k)) + Math.Max(0, MiniJson.Num(Sub("shop"), 0, "xp"));
+        /// <summary>기록을 지운 것까지 쳐서 한 번이라도 해낸 퍼즐 · 배우기 (다시 풀어도 경험치를 또 주지 않음)</summary>
+        static IEnumerable<string> Ever(string kind) => Sub("paid").Keys.Where(k => k.StartsWith(kind)).Union(Sub(kind).Keys.Select(k => kind + k));
+        /// <summary>보상까지 받은 레벨 (내려가지 않음)</summary>
+        public static int PaidLevel => (int)Math.Max(1, Math.Min(999, MiniJson.Num(Sub("shop"), 1, "level")));
+        /// <summary>새로 달성한 도전과제: 코인을 주고 알림에 올림 (예전 기록으로 이미 채운 것도)</summary>
+        public static readonly Queue<Ach> News = new Queue<Ach>();
+        static bool CheckAch() { bool all = false; for (int i = 0; i < 8 && CheckOnce(); i++) all = true; return all; }   // 보상으로 다른 것이 또 채워질 수 있어 되풀이
+        static bool CheckOnce() { bool any = false; int lv = Catalog.LevelOf(Xp), was = PaidLevel; if (lv > was) { int sum = 0; for (int l = was + 1; l <= lv; l++) sum += Catalog.LevelCoins(l); Coins += sum; Sub("shop")["level"] = (double)lv; News.Enqueue(new Ach { Name = I18n.F("레벨 {0}", lv), Reward = sum }); any = true; } foreach (var a in Catalog.Achs) if (!AchDone(a.Id) && Stat(a.Stat) >= a.Goal) { Sub("ach")[a.Id] = DateTime.Now.ToString("s"); Coins += a.Reward; News.Enqueue(a); any = true; } return any; }
+        public static void CheckNow() { if (CheckAch()) Save(); }
 
         // 모드마다 마지막에 고른 규칙
         public static Config LoadCfg(Mode m, SetKind fam)

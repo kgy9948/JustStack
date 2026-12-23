@@ -33,7 +33,8 @@ object Opt {
         ghost = sp.getBoolean("ghost", true); patterns = sp.getBoolean("patterns", false); calm = sp.getBoolean("calm", false); haptic = sp.getBoolean("haptic", true); motion = sp.getBoolean("motion", true); sfx = sp.getInt("sfx", 80); music = sp.getInt("music", 40); previews = sp.getInt("previews", 5); fps = sp.getBoolean("fps", false); update = sp.getBoolean("update", true); ready = sp.getBoolean("ready", false)
     }
     fun save() = sp.edit().putString("theme", theme).putString("lang", lang).putInt("control", control).putBoolean("lefty", lefty).putFloat("sens", sens).putFloat("das2", das).putFloat("mv", mv).putFloat("sdf", sdf).putInt("family", family).putString("nick", nick).putBoolean("ghost", ghost).putBoolean("patterns", patterns).putBoolean("calm", calm).putBoolean("haptic", haptic).putBoolean("motion", motion).putInt("sfx", sfx).putInt("music", music).putInt("previews", previews).putBoolean("fps", fps).putBoolean("update", update).putBoolean("ready", ready).apply()
-    fun skin(c: Context) = if (theme == "dark" || (theme == "auto" && (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)) Skin.Dark else Skin.Light
+    fun skin(c: Context) = if (theme == "dark" || (theme == "auto" && (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)) skinOf(true) else skinOf(false)
+    private fun skinOf(dark: Boolean) = Skin.make(dark, Shop.use("theme"), Shop.use("block"), Shop.use("ghost"), Shop.use("fx"))
 
     const val MAX_SPEED = 150f
     private fun key(m: Mode, s: SetKind) = "mode.$m" + Menu.famOf(s).let { if (it == SetKind.Full) "" else ".$it" }
@@ -70,18 +71,38 @@ object Store {
     /** 판이 끝남: 통계 + 다시 보기 + 다섯 손가락 안이면 기록. (순위, 파일) */
     fun finish(s: Session): Pair<Int, String?> {
         val g = s.me; val t = sub("total"); fun add(k: String, v: Double) { t.put(k, t.optDouble(k, 0.0) + v) }; fun mx(k: String, v: Double) { t.put(k, maxOf(t.optDouble(k, 0.0), v)) }
-        add("plays", 1.0); add("ticks", g.tick.toDouble()); add("pieces", g.pieces.toDouble()); add("lines", g.halfLines / 2.0); add("melted", g.dissolved.toDouble()); add("echoes", g.echoes.toDouble()); add("skills", g.skills.toDouble()); add("tucks", g.tucks.toDouble()); add("cleans", g.cleans.toDouble()); mx("streak", g.bestStreak.toDouble()); mx("echo", g.bestEcho.toDouble()); if (s.cfg.mode == Mode.Versus) { if (s.cfg.foe == 0) add(if (s.winner == 1) "uwins" else if (s.winner == 2) "uloss" else "udraw", 1.0) else if (s.winner == 1) add("wins", 1.0) }
+        add("plays", 1.0); add("plays.${s.cfg.mode}", 1.0); add("ticks", g.tick.toDouble()); add("pieces", g.pieces.toDouble()); add("lines", g.halfLines / 2.0); add("melted", g.dissolved.toDouble()); add("echoes", g.echoes.toDouble()); add("skills", g.skills.toDouble()); add("tucks", g.tucks.toDouble()); add("cleans", g.cleans.toDouble()); mx("streak", g.bestStreak.toDouble()); mx("echo", g.bestEcho.toDouble()); if (s.winner == 1 && s.cfg.foe > 0) mx("foe", s.cfg.foe.toDouble()); if (s.cfg.mode == Mode.Versus) { if (s.cfg.foe == 0) add(if (s.winner == 1) "uwins" else if (s.winner == 2) "uloss" else "udraw", 1.0) else if (s.winner == 1) add("wins", 1.0) }
         var f: String? = "${System.currentTimeMillis()}.snr"; runCatching { File(replays, f!!).outputStream().use { Replay.from(s).save(it) } }.onFailure { f = null }; var rank = 0
         if (counts(s)) {
             val key = s.cfg.key(); val l = top(key).toMutableList(); val v = value(s); val lo = low(s.cfg.mode); var at = l.indexOfFirst { if (lo) v < it.value else v > it.value }; if (at < 0) at = l.size
             if (at < 5) { l.add(at, Rec(v, g.score, g.lines, g.tick, System.currentTimeMillis(), f)); rank = at + 1; sub("best").put(key, JSONArray(l.take(5).map { JSONObject().put("v", it.value).put("s", it.score).put("l", it.lines).put("t", it.ticks).put("w", it.whenMs).put("r", it.replay ?: "") })) }
         }
-        val keep = keys.flatMap { top(it) }.mapNotNull { it.replay }.toSet(); replays.listFiles()?.filter { it.name !in keep }?.sortedByDescending { it.name }?.drop(40)?.forEach { it.delete() }; save(); return rank to f
+        val keep = keys.flatMap { top(it) }.mapNotNull { it.replay }.toSet(); replays.listFiles()?.filter { it.name !in keep }?.sortedByDescending { it.name }?.drop(40)?.forEach { it.delete() }; lastCoins = Catalog.coins(g, s.winner == 1); coins += lastCoins; checkAch(); save(); return rank to f
     }
-    fun done(kind: String, i: Int) = sub(kind).has("$i"); fun doneCount(kind: String) = sub(kind).length(); fun puzzlesDone(f: SetKind) = Data.puzzles.indices.count { Data.puzzles[it].set == f && done("puzzle", it) }; fun markDone(kind: String, i: Int) { sub(kind).put("$i", true); save() }
+    fun done(kind: String, i: Int) = sub(kind).has("$i"); fun doneCount(kind: String) = sub(kind).length(); fun puzzlesDone(f: SetKind) = Data.puzzles.indices.count { Data.puzzles[it].set == f && done("puzzle", it) }; fun markDone(kind: String, i: Int) { sub(kind).put("$i", true); val paid = sub("paid"); if (!paid.has("$kind$i")) { paid.put("$kind$i", true); coins += if (kind == "puzzle") Catalog.PUZZLE else Catalog.LESSON }; checkAch(); save() }
     fun recent(): List<Pair<String, Replay>> = (replays.listFiles() ?: emptyArray()).sortedByDescending { it.name }.take(40).mapNotNull { f -> runCatching { f.name to f.inputStream().use { Replay.load(it) } }.getOrNull() }
     fun open(name: String) = File(replays, name).inputStream().use { Replay.load(it) }
-    fun wipe() { d = JSONObject(); save(); replays.listFiles()?.forEach { it.delete() } }
+
+    // ═══════════ 상점 · 도전과제 ═══════════
+    var lastCoins = 0; var coins: Int get() = sub("shop").optInt("coins", Catalog.START).coerceIn(0, 9999999); private set(v) { sub("shop").put("coins", v) }
+    fun owned(i: Item) = i.price == 0 || (if (i.price > 0) sub("owned").has(i.id) else i.need?.let { achDone(it) } ?: (paidLevel >= i.level))
+    fun buy(i: Item): Boolean { if (i.price <= 0 || owned(i) || coins < i.price) return false; coins -= i.price; sub("owned").put(i.id, System.currentTimeMillis()); checkAch(); save(); return true }
+    fun achDone(id: String) = sub("ach").has(id); val achCount get() = Catalog.achs.count { achDone(it.id) }; fun stat(k: String): Double = when (k) {
+        "puzzle", "lesson" -> doneCount(k).toDouble(); "owned" -> Catalog.items.count { it.price > 0 && owned(it) }.toDouble(); "gifts" -> Catalog.items.count { it.price < 0 && owned(it) }.toDouble(); "achs" -> achCount.toDouble(); "level" -> paidLevel.toDouble(); "hours" -> total("ticks") / 240 / 3600
+        "modes" -> Menu.modes.count { total("plays.$it") > 0 }.toDouble(); "score" -> recs { true }.maxOfOrNull { it.score.toDouble() } ?: 0.0; "survive" -> recs { it.startsWith("Survive") }.maxOfOrNull { it.value / 240 } ?: 0.0; else -> total(k)
+    }
+    private fun recs(f: (String) -> Boolean) = keys.filter(f).flatMap { q -> runCatching { top(q) }.getOrDefault(emptyList()) }
+    /** 기록을 지운 것까지 쳐서 한 번이라도 해낸 퍼즐 · 배우기 (다시 풀어도 경험치를 또 주지 않음) */
+    private fun ever(kind: String) = sub("paid").keys().asSequence().filter { it.startsWith(kind) }.toSet() + sub(kind).keys().asSequence().map { kind + it }; private val xp0 get() = sub("shop").optDouble("xp", 0.0).let { if (it > 0) it else 0.0 }
+    /** 경험치: 지금 통계 + 기록을 지우기 전에 모은 것 · 보상까지 받은 레벨 (내려가지 않음) */
+    val xp get() = Catalog.xp { if (it == "puzzle" || it == "lesson") ever(it).size.toDouble() else stat(it) } + xp0; val paidLevel get() = sub("shop").optInt("level", 1).coerceIn(1, 999)
+    /** 새로 달성한 도전과제: 코인을 주고 알림에 올림 (예전 기록으로 이미 채운 것도) */
+    val news = ArrayList<Ach>()
+    private fun checkAch(): Boolean { var all = false; var i = 0; while (i++ < 8 && checkOnce()) all = true; return all }   // 보상으로 다른 것이 또 채워질 수 있어 되풀이
+    private fun checkOnce(): Boolean { var any = false; val lv = Catalog.levelOf(xp); val was = paidLevel; if (lv > was) { val sum = (was + 1..lv).sumOf { Catalog.levelCoins(it) }; coins += sum; sub("shop").put("level", lv); news.add(Ach("", "level", lv.toDouble(), sum, I18n.f("레벨 {0}", lv), "")); any = true }; for (a in Catalog.achs) if (!achDone(a.id) && stat(a.stat) >= a.goal) { sub("ach").put(a.id, System.currentTimeMillis()); coins += a.reward; news.add(a); any = true }; return any }
+    fun checkNow() { if (checkAch()) save() }
+    /** 기록만 지움: 코인 · 산 물건 · 달성한 도전과제는 남김 */
+    fun wipe() { for (k in listOf("puzzle", "lesson")) for (q in ever(k)) sub("paid").put(q, true); sub("shop").put("xp", Catalog.xp { if (it == "puzzle" || it == "lesson") 0.0 else stat(it) } + xp0); val n = JSONObject(); for (k in listOf("shop", "owned", "ach", "paid")) n.put(k, sub(k)); d = n; save(); replays.listFiles()?.forEach { it.delete() } }
 }
 
 /** 새 버전 확인: 사이트의 releases.json 만 읽음 (사용자 · 기기 정보는 보내지 않음) */

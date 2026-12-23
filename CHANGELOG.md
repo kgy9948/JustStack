@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 (2026-12-23) — 상점 · 도전과제 · 레벨 · Shop, achievements and levels
+- **상점**: 게임을 하면 모이는 코인으로 블록 모양 · 색 테마 · 배경 음악 · 효과음(여덟 가지씩)과 고스트 · 줄 지우기 효과(여섯 가지씩)를 바꿉니다. 사기 전에 보고 들을 수 있습니다. 코인은 게임에서만 벌고 돈으로 살 수 없으며, 점수와 속도에는 영향이 없습니다
+- **도전과제** 61개와 **레벨**: 코인을 받고, 코인으로 살 수 없는 물건 여섯 가지가 열립니다. 예전 기록도 그대로 쳐 줍니다
+- 가진 것은 설정에서도 바로 바꿉니다. 색 테마는 모두 라이트 · 다크를 갖췄습니다
+- 기록을 모두 지워도 코인 · 산 물건 · 달성한 도전과제는 남습니다
+
+- **Shop**: spend coins you earn by playing on block styles, color themes, music and sound sets (eight of each), plus ghosts and clear effects (six of each). Preview or listen before you buy. Coins can't be bought with money, and nothing changes your score or speed
+- **61 achievements** and **levels** pay out coins and unlock six items that coins can't buy. Your earlier records count
+- Switch between the items you own in Settings too. Every color theme has a light and a dark version
+- Clearing your records keeps your coins, items and completed achievements
+
 ## 1.2.0 (2026-12-22) — 조각 묶음 넷 · 사람과 대전 · 입력 지연 줄임 · Four piece sets, versus people, lower input lag
 - **입력 지연을 크게 줄였습니다 (Windows)**: 다 그린 화면이 모니터에 나오기까지 3~4장씩 줄을 서던 것을 없애고, 키를 누르면 다음 주사를 기다리지 않고 바로 다시 그립니다. 키를 누른 뒤 모니터에 나오기까지 31 ms → 18 ms (중앙값, 144 Hz 에서 잰 값)
 - **줄을 지울 때 멈추지 않습니다**: 다음 조각이 바로 나오고, 덩이가 녹는 동안 누른 이동도 사라지지 않습니다

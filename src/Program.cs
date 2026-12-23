@@ -23,6 +23,8 @@ namespace StackNow
             if (args.Length > 1 && args[0] == "--cost") { Dev.Cost = args[1]; Dev.Shot(new[] { "--shot", Path.GetDirectoryName(args[1]) }); return 0; }
             if (args.Length > 2 && args[0] == "--netplay") { Dev.NetPlay(args); return 0; }
             if (args.Length > 1 && args[0] == "--lag") { Dev.Lag(args); return 0; }
+            if (args.Length > 1 && args[0] == "--shoptest") { Dev.ShopPlay(args[1]); return 0; }
+            if (args.Length > 1 && args[0] == "--sound") { Dev.Sound(args[1]); return 0; }
             if (args.Length > 1 && args[0] == "--bench") { Dev.Bench(args); return 0; }
             if (!Kit.SingleInstance()) return 0;
             Kit.RunGui(() => new App());
@@ -54,6 +56,9 @@ namespace StackNow
             }
             // 기록이 있는 모습
             for (int i = 0; i < 3; i++) { var c = Store.Ready(Config.For(new[] { Mode.Endless, Mode.Timed, Mode.Survive }[i])); c.Seed = (ulong)i + 5; var s = new Session(c); var b = new Bot(3, 1); while (!s.Ended && s.Me.Tick < 240 * 130) { b.Step(s.Me); s.Step(); s.Me.Events.Clear(); } if (!s.Ended) s.Me.GiveUp(); Store.Finish(s, out _); }
+            Store.News.Clear();
+            for (int i = 0; i < 6; i++) { ShopScreen sh = null; Save("shop" + i, sh = new ShopScreen(i), 12, 0, () => sh.Select(3)); } { ShopScreen sh = null; Save("ask", sh = new ShopScreen(2), 12, 0, () => { sh.Select(1); sh.Ask(); }); } Save("ach", new AchScreen(), 12); Save("toast", new HomeScreen(), 12, 0, () => Store.News.Enqueue(Catalog.Achs[4])); Toast.Clear();
+            foreach (var b in Catalog.Of("block")) { if (only != null && !only.Contains("skins")) break; var t = Catalog.Of("theme")[Catalog.Of("block").IndexOf(b)]; int at = Catalog.Of("block").IndexOf(b) % 6; app.Skin = Skin.Make(theme != "light", t, b, Catalog.Of("ghost")[at], Catalog.Of("fx")[at]); var c = Store.Ready(Config.For(Mode.Endless)); c.Seed = 7; var p = new PlayScreen(c, new HomeScreen()); string was = only; only = null; Save("skin-" + b.Id + "-" + t.Id, p, 30, 0, () => Scene(p.S.Me, false)); only = was; } app.ApplySkin();
             var home = new HomeScreen(); Save("home", home, 40); Save("mode", new ModeScreen(Mode.Endless, SetKind.Full), 12); Save("mode-four", new ModeScreen(Mode.Four, SetKind.Four), 12); Save("mode-versus", new ModeScreen(Mode.Versus, SetKind.Six), 12); Save("lobby", new LobbyScreen(Store.LoadCfg(Mode.Versus, SetKind.Full), home), 12); { var c2 = Store.Ready(Config.For(Mode.Versus)); c2.Foe = 0; Save("two", PlayScreen.Two(c2, home), 30); } Save("puzzles", new PuzzleScreen(SetKind.Six), 12); Save("lessons", new LessonScreen(), 12); Save("records", new RecordScreen(), 12); Save("help", new HelpScreen(), 12); for (int i = 0; i < 5; i++) Save("settings" + i, new SettingsScreen(i), 12); Save("first", new FirstRun(), 12);
             foreach (var m in new[] { Mode.Endless, Mode.Sprint, Mode.Timed, Mode.Four, Mode.Survive, Mode.Versus, Mode.Practice })
             {
@@ -63,6 +68,52 @@ namespace StackNow
             Save("lesson", new PlayScreen(Lesson.All[4].Config(4), home), 20); Save("puzzle", new PlayScreen(PuzzleList.All[20].Config(20), home), 20);
             { var s = new Session(Store.Ready(Config.For(Mode.Timed))); var c = Store.Ready(Config.For(Mode.Timed)); c.Seed = 3; c.Seconds = 60; var p = new PlayScreen(c, home); Save("result", p, 80, 0, () => { var b = new Bot(3, 1); var f = typeof(PlayScreen); while (!p.S.Ended) { b.Step(p.S.Me); p.S.Step(); p.S.Me.Events.Clear(); } }); }
             app.Dispose(); try { Directory.Delete(Kit.DataDir, true); } catch { }
+        }
+        /// <summary>실제 창에 실제 키로 상점에서 사고 · 쓰고 · 저장되는지:  --shoptest 폴더</summary>
+        public static void ShopPlay(string dir)
+        {
+            Directory.CreateDirectory(dir); Sandbox("dark", "ko"); Kit.Set("music", 0.0); Kit.Set("sfx", 0.0); Kit.Set("boot.anim", false); var log = new System.Text.StringBuilder(); var app = new App { Keep = true, Quiet = true }; int bad = 0; void Ok(bool c, string n) { if (!c) bad++; log.AppendLine((c ? "ok   " : "FAIL ") + n); }
+            async System.Threading.Tasks.Task Wait(int ms) { await System.Threading.Tasks.Task.Delay(ms); }
+            async System.Threading.Tasks.Task Hit(string id) { app.U.ResetFocus(id); app.U.KeyMode = true; await Wait(60); PostMessage(app.Handle, 0x100, (IntPtr)(int)Keys.Return, (IntPtr)1); await Wait(20); PostMessage(app.Handle, 0x101, (IntPtr)(int)Keys.Return, (IntPtr)0xC0000001); await Wait(120); }
+            app.Shown += async (s, e) =>
+            {
+                try
+                {
+                    await Wait(400); await Hit("b1"); Ok(app.Cur is ShopScreen, "홈 → 상점"); Ok(Store.Coins == 300, "처음 코인 " + Store.Coins);
+                    await Hit("i5"); await Hit("act"); Ok(!Store.Owned(Catalog.Get("block.neon")) && Store.Coins == 300, "모자라면 안 사짐");
+                    await Hit("i1"); await Hit("act"); Ok(Store.Coins == 300 && !Store.Owned(Catalog.Get("block.jelly")), "사기 전에 물어봄"); await Hit("no"); Ok(Store.Coins == 300, "취소"); await Hit("act"); await Wait(350); await Hit("yes"); Ok(Store.Owned(Catalog.Get("block.jelly")) && Store.Coins == 30, "젤리 사기 (첫 쇼핑 보상 30) " + Store.Coins); Ok(app.Skin.Style == 1, "산 블록이 바로 쓰임"); await Hit("act"); Ok(Store.Coins == 30, "다시 눌러도 또 사지 않음");
+                    await Hit("i7"); await Hit("act"); Ok(Shop.Use("block").Id == "block.jelly", "도전과제 물건은 못 삼");
+                    for (int i = 0; i < 20; i++) Store.MarkDone("puzzle", i); int lvc = 0; for (int i = 2; i <= Store.PaidLevel; i++) lvc += Catalog.LevelCoins(i); Ok(Store.PaidLevel == Catalog.LevelOf(800) && Store.Coins == 30 + 20 * 15 + 50 + 250 + lvc, "퍼즐 20개 + 레벨 " + Store.PaidLevel + " 코인 " + Store.Coins); int c0 = Store.Coins; Store.MarkDone("puzzle", 0); Ok(Store.Coins == c0, "같은 퍼즐은 한 번만");
+                    await Hit("shop2"); await Hit("i3"); Ok(app.Audio.MusicOn && app.Audio.Song == Shop.Song(Catalog.Get("bgm.lofi")), "사기 전 미리 듣기"); await Hit("act"); await Wait(350); await Hit("yes"); Ok(Shop.Use("bgm").Id == "bgm.lofi", "음악 바꾸기");
+                    await Hit("shop3"); await Hit("i1"); await Hit("act"); await Wait(350); await Hit("yes"); Ok(Shop.Use("sfx").Id == "sfx.soft" && app.Audio.Pack == Shop.Pack(Catalog.Get("sfx.soft")), "효과음 바꾸기"); await Hit("i6"); await Hit("back"); Ok(app.Cur is HomeScreen && !app.Audio.MusicOn && app.Audio.Pack == Shop.Pack(Catalog.Get("sfx.soft")), "나가면 미리 듣기가 끝나고 고른 소리로");
+                    app.Go(new SettingsScreen(3)); await Wait(100); await Hit("pk.bgm"); Ok(Shop.Use("bgm").Id == "bgm.grain", "설정에서 음악 넘기기 " + Shop.Use("bgm").Id);
+                    int c = Store.Coins; Store.Wipe(); Ok(Store.Coins == c && Store.Owned(Catalog.Get("block.jelly")) && Store.Stat("puzzle") == 0, "기록을 지워도 산 것은 남음"); Store.MarkDone("puzzle", 3); Ok(Store.Coins == c, "지운 뒤 같은 퍼즐로 코인을 또 받지 않음");
+                    typeof(Store).GetField("_d", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, null); Ok(Store.Coins == c && Store.Owned(Catalog.Get("sfx.soft")) && Store.AchDone("puz2"), "파일에서 다시 읽어도 같음"); Store.CheckNow(); Ok(Store.Coins == c, "다시 켜도 보상을 또 주지 않음"); Ok(app.Skin.Style == 1 && Shop.Use("block").Id == "block.jelly", "고른 블록 유지");
+                    // 깨진 저장 데이터
+                    string rec = Path.Combine(Kit.DataDir, "records.json"); void Load(string t) { File.WriteAllText(rec, t); typeof(Store).GetField("_d", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, null); }
+                    foreach (var t in new[] { "", "{ 깨짐", "[]", "null", "{\"shop\":5,\"owned\":[1],\"ach\":\"x\",\"total\":null,\"best\":{\"Endless|w12\":3}}", "{\"shop\":{\"coins\":\"abc\",\"level\":\"z\",\"xp\":-5}}" }) { Load(t); Store.CheckNow(); Ok(Store.Coins == 300 && Shop.Use("block").Id == "block.grain" && Store.PaidLevel == 1, "깨진 기록 → 처음 값: " + t); app.ApplySkin(); app.Go(new AchScreen()); await Wait(60); app.Go(new ShopScreen()); await Wait(60); }
+                    Load("{\"shop\":{\"coins\":-50},\"owned\":{\"block.nope\":true}}"); Ok(Store.Coins == 0 && Store.Stat("owned") == 0, "음수 코인 · 모르는 물건"); Kit.Set("use.block", "block.nope"); Kit.Set("use.bgm", 7.0); app.ApplySkin(); app.ApplySound(); Ok(Shop.Use("block").Id == "block.grain" && Shop.Use("bgm").Id == "bgm.grain", "모르는 값 → 처음 것");
+                    // 예전 사용자의 기록 (상점 항목 없음)
+                    Load("{\"total\":{\"plays\":60,\"lines\":1200,\"melted\":300,\"ticks\":2000000,\"pieces\":4000}}"); Store.CheckNow(); Ok(Store.AchDone("line2") && Store.AchDone("play2") && !Store.AchDone("play3") && Store.PaidLevel > 5, "예전 기록을 인정: 레벨 " + Store.PaidLevel + ", 도전과제 " + Store.AchCount + ", 코인 " + Store.Coins); Ok(Store.Total("plays") == 60, "예전 통계 유지");
+                    // 마우스만으로: 홈 → 상점 → 탭 → 사기 → 설정에서 넘기기 → 도전과제
+                    async System.Threading.Tasks.Task Click(string id, float dx = 0) { if (!app.U.At(id, out float mx, out float my)) { Ok(false, "마우스로 누를 곳이 없음 " + id); return; } var at = (IntPtr)((int)((mx + dx) * app.G.S) & 0xFFFF | (int)(my * app.G.S) << 16); PostMessage(app.Handle, 0x200, IntPtr.Zero, at); await Wait(40); PostMessage(app.Handle, 0x201, (IntPtr)1, at); await Wait(50); PostMessage(app.Handle, 0x202, IntPtr.Zero, at); await Wait(120); }
+                    Load("{\"shop\":{\"coins\":1000}}"); app.Go(new HomeScreen()); await Wait(150); await Click("b1"); Ok(app.Cur is ShopScreen, "마우스: 상점 열기"); await Click("shop4"); await Click("i3"); await Click("act"); Ok(Store.Coins == 1000, "마우스: 사기 전에 물어봄"); await Wait(350); await Click("yes"); Ok(Shop.Use("ghost").Id == "ghost.corner" && app.Skin.Ghost == 3 && Store.Coins == 730, "마우스: 고스트 사기 " + Store.Coins);
+                    await Click("back"); await Click("b5"); Ok(app.Cur is SettingsScreen, "마우스: 설정 열기"); await Click("st2"); float sw = Math.Min(820, app.G.W - 112), vw = Math.Min(250, sw * 0.45f); await Click("pk.ghost", sw / 2 - 23); Ok(Shop.Use("ghost").Id == "ghost.base", "마우스: 오른쪽 단추로 넘기기"); await Click("pk.ghost", sw / 2 - 6 - vw + 17); Ok(Shop.Use("ghost").Id == "ghost.corner", "마우스: 왼쪽 단추로 넘기기");
+                    await Click("back"); await Click("b2"); Ok(app.Cur is AchScreen, "마우스: 도전과제 열기"); await Click("ag3"); await Click("back"); Ok(app.Cur is HomeScreen, "마우스: 돌아가기");
+                }
+                catch (Exception x) { bad++; log.AppendLine("EXCEPTION " + x); }
+                log.AppendLine("실패 " + bad); File.WriteAllText(Path.Combine(dir, "shop.txt"), log.ToString()); app.Close();
+            };
+            Application.Run(app); try { Directory.Delete(Kit.DataDir, true); } catch { }
+        }
+        /// <summary>모든 음악 · 효과음을 만들어 파일로 남기고 크기를 잼 (소리는 내지 않음):  --sound 폴더</summary>
+        public static void Sound(string dir)
+        {
+            Directory.CreateDirectory(dir); Shop.Init(); var log = new System.Text.StringBuilder();
+            void Out(string n, float[] o) { double sq = 0, pk = 0; foreach (var v in o) { sq += v * v; pk = Math.Max(pk, Math.Abs(v)); } lock (log) log.AppendLine($"{n,-14} rms {20 * Math.Log10(Math.Sqrt(sq / o.Length) + 1e-9):0.0} dB  peak {pk:0.00}"); using (var w = new BinaryWriter(File.Create(Path.Combine(dir, n + ".wav")))) { w.Write(new[] { 'R', 'I', 'F', 'F' }); w.Write(36 + o.Length * 2); w.Write("WAVEfmt ".ToCharArray()); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(48000); w.Write(192000); w.Write((short)4); w.Write((short)16); w.Write("data".ToCharArray()); w.Write(o.Length * 2); foreach (var v in o) w.Write((short)(v * 32000)); } }
+            System.Threading.Tasks.Parallel.ForEach(Catalog.Items.Where(i => i.Kind == "bgm"), i => Out(i.Id, new Audio { Music = 1, MusicOn = true, Tension = 0.2f, Song = Shop.Song(i) }.Render(40)));
+            System.Threading.Tasks.Parallel.ForEach(Catalog.Items.Where(i => i.Kind == "sfx"), i => { var a = new Audio { Sfx = 0.8f, Pack = Shop.Pack(i) }; var all = new List<float>(); foreach (var s in new[] { Snd.Move, Snd.Rotate, Snd.Hold, Snd.Drop, Snd.Clear, Snd.Melt, Snd.Echo, Snd.Level, Snd.Win }) { a.Play(s, 2); all.AddRange(a.Render(s >= Snd.Clear ? 1.2 : 0.35)); } Out(i.Id, all.ToArray()); });
+            File.WriteAllText(Path.Combine(dir, "levels.txt"), string.Join("\n", log.ToString().Split('\n').OrderBy(x => x)));
         }
         static void Advance(PlayScreen p, int n) { for (int i = 0; i < n && !p.S.Ended; i++) { p.Auto?.Step(p.S.Me); p.S.Step(); } }
         /// <summary>소개 그림용 판: 덩이 · 능력 · 갈라짐이 한눈에</summary>

@@ -1,0 +1,108 @@
+# 상점 물건과 도전과제 (PC · Android 가 같은 표를 씀)
+# item  이름표  종류(block theme bgm sfx ghost fx)  값(0 처음부터 · -1 도전과제 need= 나 레벨 level= 로만)  이름  설명  모양·소리 값
+# ach   이름표  통계  목표  받는 코인  이름  설명  묶음
+item	block.grain	block	0	기본 결	물결 · 나뭇결 · 돌결이 또렷한 처음 모양	style=0
+item	block.jelly	block	300	젤리	통통하고 반짝이는 말랑한 블록	style=1;dark=4FC3F0,FFA94D,C79BFF;light=1E9AD0,E07A10,9160DC
+item	block.paper	block	300	색종이	그림자 없이 납작하게 오려 붙인 블록	style=2;dark=6FB3CF,DDA25E,B39BD0;light=3F8DB0,C27A30,8368AD
+item	block.pixel	block	400	픽셀	각진 모서리와 도트 무늬	style=3;dark=3F9CFF,FF9F2E,B56BFF;light=1F74D6,D97706,8B3FDB
+item	block.glass	block	500	유리	뒤가 비치는 투명한 블록	style=4;dark=62C6EE,F0B060,B9A2F0;light=1B86BE,CC7A14,7B59C6
+item	block.neon	block	700	네온	어두운 속에 테두리만 빛나는 블록	style=5;dark=2FE0FF,FFB02E,D66BFF;light=0E8FB0,C97700,A531D6
+item	block.gem	block	800	보석	칸마다 면을 깎아 빛이 갈라지는 블록	style=6;dark=2F95E0,E2822B,9B5FE0;light=1F78C4,C9651A,7E45C8
+item	block.gold	block	-1	금테	금빛 테두리를 두른 블록	style=7;dark=4AA3B8,D9913F,A184C4;light=2B7F95,B9701F,7A5AA6;need=melt3
+item	theme.base	theme	0	기본	StackNow 의 처음 색	back=0
+item	theme.ocean	theme	400	깊은 바다	푸른 물빛과 잔물결 배경	back=1;dark=0D1822,142433,1D3246,2C475F,E8F1F7,93AABC,45B8D8,07161E,08111A,111F2C;light=EAF3F7,FBFEFF,D9E8EF,BDD3DE,17303D,4C6675,0F7391,FFFFFF,D6E6ED,C9DCE5
+item	theme.forest	theme	400	숲속	이끼 낀 초록	back=0;dark=121A14,1A251D,243328,35493A,EEF2E6,9DB09F,86C45F,0F1A0B,0C130E,172119;light=EFF4E8,FCFFF7,E0EAD6,C5D3B8,21301F,566650,3F7A2C,FFFFFF,DEE8D3,D1DEC4
+item	theme.sakura	theme	500	벚꽃	연분홍 꽃잎이 흩날리는 색	back=2;dark=1F161B,2B1F26,3A2A33,523C48,F8ECF1,BFA3AF,F08FB1,2A0E19,170F13,271C22;light=FBF0F3,FFFBFC,F5DFE6,E6C6D1,3A2029,785762,B83A68,FFFFFF,F3DCE4,EACFD9
+item	theme.dusk	theme	500	노을	해 질 녘 주황과 보라	back=1;dark=1C1520,281E2D,37293D,503C58,FAEDE3,B9A2B4,F59A5B,2B1406,140E17,241A29;light=FBF1E7,FFFCF7,F4E2D1,E2CAB4,35231F,755B50,B4501A,FFFFFF,F0DDCB,E6CFBA
+item	theme.mono	theme	600	먹과 종이	색을 덜어낸 흑백	back=0;dark=121212,1C1C1C,292929,3D3D3D,F2F2F2,A3A3A3,E6E6E6,121212,0B0B0B,191919;light=F7F5F0,FFFFFF,E8E5DD,CFCBC1,1A1A1A,666259,262626,FFFFFF,E6E2D8,DAD5C9
+item	theme.neon	theme	800	밤거리	보랏빛 밤과 격자 배경	back=3;dark=0E0B1A,171229,221B3B,3A2E63,F0ECFF,A79DCB,C77DFF,18072B,090612,140F24;light=F2EEFC,FDFBFF,E3DBF7,CBBEEB,221A3D,685C8C,7A2FD0,FFFFFF,E1D9F5,D4C9EF
+item	theme.gold	theme	-1	금빛 나이테	오래된 나무의 금빛	back=0;dark=19150D,241E13,33291A,4D3F27,F8F0DC,B8A988,E3B64C,211703,110E08,1F1A10;light=F8F2E2,FFFDF5,EDE3C8,D8C99F,33290F,6C5F38,8A6410,FFFFFF,EBE0C3,DFD1AC;need=puz3
+item	bgm.grain	bgm	0	결 따라	나무 막대와 부드러운 화음. 처음 음악	
+item	bgm.rain	bgm	300	비 오는 창가	빗소리 사이로 떨어지는 물방울	bpm=60;tens=20;root=174.61;scale=1,1.125,1.25,1.5,1.6667;bass=0,0,3,3,4,4,2,2;chord=0,2,4;pad=4;padvol=.13;lead=1;leadvol=.19;leaddec=5;dens=46;lo=5;hi=14;kickvol=0;rain=.10
+item	bgm.box	bgm	400	오르골	태엽을 감아 돌리는 작은 종소리	bpm=78;tens=26;root=196;scale=1,1.125,1.25,1.5,1.6667;bass=0,3,4,3,0,2,3,3;chord=0,2;pad=8;padvol=.13;paddec=1.6;lead=8;leadvol=.20;leaddec=3.2;dens=72;lo=8;hi=16;kickvol=0;arp=8;arpmask=4,12;arpvol=.09
+item	bgm.lofi	bgm	400	늦은 밤 책상	느긋한 박자와 전자 피아노	bpm=74;tens=22;root=130.81;scale=1,1.2,1.3333,1.5,1.8;bass=0,0,2,2,3,3,1,4;chord=0,1,3,4;pad=8;padvol=.10;paddec=1.3;lead=4;leadvol=.10;leaddec=4;dens=38;lo=5;hi=12;kick=0,7,10;kickvol=.42;snare=4,12;snarevol=.13;hat=0,2,4,6,8,10,12,14;hatvol=.022
+item	bgm.moon	bgm	500	달밤 가락	뜯는 줄과 북이 주고받는 가락	bpm=88;tens=34;root=146.83;scale=1,1.2,1.3333,1.5,1.8;bass=0,0,3,3,2,2,3,0;chord=0,3;pad=4;padvol=.08;lead=6;leadvol=.34;leaddec=3;dens=64;lo=4;hi=13;kick=0,6,8,12;kickvol=.40
+item	bgm.arcade	bgm	500	오락실	통통 튀는 8비트 전자음	bpm=126;tens=30;root=130.81;scale=1,1.125,1.25,1.5,1.6667;bass=0,0,4,4,2,2,3,3;chord=0;pad=7;padvol=.05;paddec=3;lead=7;leadvol=.07;leaddec=9;dens=78;lo=6;hi=14;kick=0,4,8,12;kickvol=.36;snare=4,12;snarevol=.08;arp=7;arpmask=2,6,10,14;arpvol=.035
+item	bgm.neon	bgm	700	네온 거리	쉬지 않는 킥과 신스	bpm=116;tens=22;root=110;scale=1,1.2,1.3333,1.5,1.8;bass=0,0,0,0,3,3,4,2;chord=0,2,3;pad=9;padvol=.048;paddec=1;lead=9;leadvol=.065;leaddec=6;dens=50;lo=6;hi=14;kick=0,4,8,12;kickvol=.42;hat=2,6,10,14;hatvol=.05;arp=9;arpmask=0,2,3,6,8,10,11,14;arpvol=.04
+item	bgm.grand	bgm	-1	온결 합주	모든 악기가 함께하는 합주	bpm=100;tens=34;root=146.83;scale=1,1.125,1.25,1.5,1.6667;bass=0,3,4,2,0,3,2,3;chord=0,2,3;pad=4;padvol=.12;lead=6;leadvol=.26;leaddec=4;dens=74;lo=5;hi=14;kick=0,8,10;kickvol=.36;snare=4,12;snarevol=.07;arp=8;arpmask=2,6,10,14;arpvol=.05;need=echo3
+item	sfx.wood	sfx	0	나무 막대	처음 효과음. 나무를 두드리는 소리	
+item	sfx.soft	sfx	200	조용한 솜	낮고 부드러워 오래 들어도 편한 소리	map=0:4,2:4,1:4;pitch=.6;vol=.8;min=.09
+item	sfx.water	sfx	300	물방울	또르르 떨어지는 물소리	map=0:1,2:1,4:1,6:1;pitch=1.1;vol=1;min=.10
+item	sfx.key	sfx	400	키보드	짧고 경쾌하게 눌리는 소리	map=0:10,2:10,6:10;pitch=1;vol=1.25;min=.05
+item	sfx.bit	sfx	400	8비트	옛날 오락기 소리	map=0:7,1:7,2:7,4:7,6:7;pitch=1;vol=.85;min=.05
+item	sfx.string	sfx	500	뜯는 줄	가야금처럼 줄을 뜯는 소리	map=0:6,1:6,2:6,4:6;pitch=.75;vol=1.3;min=.22
+item	sfx.glass	sfx	600	유리 종	맑게 울리는 종소리	map=0:8,1:8,2:8,4:8,6:8;pitch=1.5;vol=.7;min=.22;dec=.6
+item	sfx.gold	sfx	-1	황금 종	깊고 오래 남는 종소리	map=0:8,1:8,2:5,4:8,6:8;pitch=.75;vol=.85;min=.35;dec=.4;need=foe5
+item	ghost.base	ghost	0	기본 윤곽	옅게 칠한 자리에 가는 테두리	style=0
+item	ghost.line	ghost	200	선만	안을 비우고 테두리만 굵게	style=1
+item	ghost.block	ghost	300	비치는 블록	떨어질 블록을 흐리게 미리 보여 줌	style=2
+item	ghost.corner	ghost	300	모서리 표시	칸마다 네 귀퉁이만 표시	style=3
+item	ghost.dot	ghost	200	점	칸 가운데에 점 하나씩	style=4
+item	ghost.gold	ghost	-1	금빛 윤곽	금색으로 두른 윤곽	style=5;level=10
+item	fx.bits	fx	0	조각	지운 칸이 작은 조각으로 튐	style=0
+item	fx.bubble	fx	300	물거품	동그란 거품이 되어 떠오름	style=1
+item	fx.petal	fx	400	꽃잎	꽃잎처럼 흔들리며 내려앉음	style=2
+item	fx.star	fx	500	별빛	반짝이는 별이 되어 사라짐	style=3
+item	fx.paper	fx	400	색종이 가루	여러 색 종잇조각이 흩날림	style=4
+item	fx.gold	fx	-1	금가루	금빛 가루가 쏟아짐	style=5;level=20
+ach	play1	plays	1	50	첫 판	한 판을 끝까지 하기	플레이
+ach	play2	plays	50	150	단골손님	50판 하기	플레이
+ach	play3	plays	300	400	결의 주인	300판 하기	플레이
+ach	play4	plays	1000	800	천 판의 나이테	1,000판 하기	플레이
+ach	line1	lines	100	50	차곡차곡	모두 합쳐 100줄 지우기	플레이
+ach	line2	lines	1000	200	천 줄	모두 합쳐 1,000줄 지우기	플레이
+ach	line3	lines	5000	500	오천 줄	모두 합쳐 5,000줄 지우기	플레이
+ach	melt1	melted	200	80	녹는점	덩이로 200칸 녹이기	플레이
+ach	melt2	melted	2000	250	용광로	덩이로 2,000칸 녹이기	플레이
+ach	melt3	melted	8000	500	금을 녹인 손	덩이로 8,000칸 녹이기	플레이
+ach	ring1	echoes	10	80	메아리	울림 10번 일으키기	플레이
+ach	ring2	echoes	200	250	끝없는 메아리	울림 200번 일으키기	플레이
+ach	skil1	skills	10	80	기운이 솟는다	기운 능력 10번 쓰기	플레이
+ach	skil2	skills	150	250	기운을 다루는 자	기운 능력 150번 쓰기	플레이
+ach	piece1	pieces	1000	80	천 조각	조각 1,000개 놓기	플레이
+ach	piece2	pieces	10000	250	만 조각	조각 10,000개 놓기	플레이
+ach	piece3	pieces	50000	600	쌓고 또 쌓고	조각 50,000개 놓기	플레이
+ach	time1	hours	1	80	한 시간	모두 합쳐 1시간 플레이하기	플레이
+ach	time2	hours	10	300	열 시간	모두 합쳐 10시간 플레이하기	플레이
+ach	lv1	level	5	100	새싹	레벨 5 되기	플레이
+ach	lv2	level	15	250	어린나무	레벨 15 되기	플레이
+ach	lv3	level	30	600	큰 나무	레벨 30 되기	플레이
+ach	echo2	echo	3	150	세 겹 울림	한 번에 울림 3까지 잇기	실력
+ach	echo3	echo	4	400	네 겹 울림	한 번에 울림 4까지 잇기	실력
+ach	strk1	streak	5	80	이어서 이어서	5번 이어 지우기	실력
+ach	strk2	streak	15	300	멈추지 않는 손	15번 이어 지우기	실력
+ach	strk3	streak	30	500	끊기지 않는 결	30번 이어 지우기	실력
+ach	tuck1	tucks	1	50	딱 맞는 자리	끼움 한 번 해내기	실력
+ach	tuck2	tucks	30	250	끼움의 달인	끼움 30번 해내기	실력
+ach	clean1	cleans	1	150	말끔히	판을 한 번 완전히 비우기	실력
+ach	clean2	cleans	10	400	먼지 한 톨 없이	판을 10번 완전히 비우기	실력
+ach	score1	score	5000	80	오천 점	한 판에서 5,000점 넘기	실력
+ach	score2	score	20000	250	이만 점	한 판에서 20,000점 넘기	실력
+ach	score3	score	60000	600	육만 점	한 판에서 60,000점 넘기	실력
+ach	surv1	survive	120	100	두 분 버티기	버티기에서 2분 버티기	실력
+ach	surv2	survive	300	400	다섯 분 버티기	버티기에서 5분 버티기	실력
+ach	foe1	foe	1	80	첫 승리	봇 대전에서 이기기	모드
+ach	foe3	foe	3	200	한 수 위	3단계 이상의 봇에게 이기기	모드
+ach	foe5	foe	5	500	봇을 넘어서	5단계 봇에게 이기기	모드
+ach	user1	uwins	1	200	사람 대 사람	유저 대전에서 한 번 이기기	모드
+ach	user2	uwins	10	400	단골 맞수	유저 대전에서 10번 이기기	모드
+ach	les1	lesson	10	150	기본기 완성	배우기 10개 마치기	모드
+ach	puz1	puzzle	1	50	첫 퍼즐	퍼즐 하나 풀기	모드
+ach	puz2	puzzle	20	250	퍼즐 애호가	퍼즐 20개 풀기	모드
+ach	puz3	puzzle	60	600	퍼즐 박사	퍼즐 60개 풀기	모드
+ach	puz4	puzzle	78	800	남은 퍼즐 없음	퍼즐 78개 모두 풀기	모드
+ach	mode0	modes	6	150	골고루	기록이 남는 모드 여섯 가지를 모두 해 보기	모드
+ach	mode1	plays.Sprint	10	80	서두르는 손	줄 빨리 지우기 10판 하기	모드
+ach	mode2	plays.Timed	10	80	시계와 함께	제한 시간 10판 하기	모드
+ach	mode3	plays.Four	10	80	좁은 길	4와이드 10판 하기	모드
+ach	mode4	plays.Survive	10	80	버티는 힘	버티기 10판 하기	모드
+ach	win1	wins	10	150	열 번의 승리	봇 대전에서 10번 이기기	모드
+ach	win2	wins	50	400	봇 사냥꾼	봇 대전에서 50번 이기기	모드
+ach	own1	owned	1	30	첫 쇼핑	상점에서 물건 하나 사기	수집
+ach	own2	owned	10	300	수집가	상점에서 물건 10개 사기	수집
+ach	own3	owned	20	500	진열장	상점에서 물건 20개 사기	수집
+ach	own4	owned	32	1000	상점을 통째로	코인으로 파는 물건 모두 사기	수집
+ach	gift1	gifts	3	200	특별한 손님	코인으로 살 수 없는 물건 3개 열기	수집
+ach	gift2	gifts	6	500	금빛 수집	코인으로 살 수 없는 물건 6개 모두 열기	수집
+ach	all1	achs	30	300	서른 개의 결실	도전과제 30개 달성하기	수집
+ach	all2	achs	50	800	쉰 개의 결실	도전과제 50개 달성하기	수집

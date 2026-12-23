@@ -57,10 +57,9 @@ class BoardView(var g: Game, private val a: App, private val small: Boolean = fa
         }
         // 떨어지는 조각
         if (g.hasPiece && g.phase == Phase.Play) {
-            val cs = Spec.cells[g.cur.shape][g.r]; val gy = g.ghostY(); val sink = if (g.crushArmed) g.crushSink() else 0; val gc = k.grain[g.cur.grain]
+            val cs = Spec.cells[g.cur.shape][g.r]; val gy = g.ghostY(); val sink = if (g.crushArmed) g.crushSink() else 0
             if (Opt.ghost || sink > 0 || g.rootArmed) for (p in cs) {
-                val m = Tiles.near(cs, p); val cy = gy + (p shr 3) - sink; if (cy >= hTop) continue; val sx = px(g.x + (p and 7)); val sy = py(cy.toFloat()); q.rect(sx, sy, c, c, alpha(gc, if (sink > 0) .36f else .18f)); val w = 1.5f; val ec = alpha(gc, .9f)
-                if (m and 1 == 0) q.rect(sx, sy, w, c, ec); if (m and 2 == 0) q.rect(sx + c - w, sy, w, c, ec); if (m and 4 == 0) q.rect(sx, sy, c, w, ec); if (m and 8 == 0) q.rect(sx, sy + c - w, c, w, ec)
+                val m = Tiles.near(cs, p); val cy = gy + (p shr 3) - sink; if (cy >= hTop) continue; val sx = px(g.x + (p and 7)); val sy = py(cy.toFloat()); t.ghost(q, k, sx, sy, c, g.cur.grain, m, if (sink > 0) .36f else .18f)
                 if (g.rootArmed) for (z in 1..Spec.ROOT) { val ry = cy - z; if (ry < 0 || g.filled(g.x + (p and 7), ry) || (p - z * 8 >= 0 && cs.contains(p - z * 8))) break; q.rect(px(g.x + (p and 7)) + c * .2f, py(ry.toFloat()), c * .6f, c, alpha(k.grain[2], .45f)) }
             }
             val part = g.fallPart; val lk = if (g.grounded && g.cfg.gravity != Gravity.None) min(1f, g.lockLeft / Spec.lockTicks(g.level).toFloat()) else 0f
@@ -71,8 +70,8 @@ class BoardView(var g: Game, private val a: App, private val small: Boolean = fa
         if (g.rubbing) { val i = g.rubAt; val sx = px(i % W) + c / 2; val sy = py((i / W).toFloat()) + c / 2; q.ring(sx, sy, c * (.9f + .12f * sin(time * 12)), k.accent, 3f); for (z in 0 until Spec.RUB_CELLS) q.dot(sx + (z - 2) * c * .45f, sy - c * 1.9f, c * .16f, if (z < g.rubLeft) k.accent else k.edge) }
         var i = bits.size - 1
         while (i >= 0) {
-            val b = bits[i]; b.t += dt; if (b.t >= b.life) { bits.removeAt(i); i--; continue }; b.x += b.vx * dt; b.y += b.vy * dt; if (b.s < 1) b.vy += 900 * dt; val u = max(0f, b.t / b.life); val s = c * b.s
-            if (b.s < 1) q.round(b.x, b.y, s, s, s * .3f, alpha(k.grain[b.gr], 1 - u)) else if (b.melt) { val h = c * (1 - u * .55f); q.round(b.x + c * u * .12f, b.y + (c - h) + c * u * .8f, c * (1 - u * .24f), h, c * .3f, alpha(k.grain[b.gr], (1 - u) * .95f)) } else { val z = 1 - u; q.rect(b.x, b.y + c * (1 - z) / 2, c, c * z, mix(k.grain[b.gr], Color.WHITE, if (Opt.calm) .1f else .55f * (1 - u))) }; i--
+            val b = bits[i]; b.t += dt; if (b.t >= b.life) { bits.removeAt(i); i--; continue }; b.x += b.vx * dt; b.y += b.vy * dt; if (b.s < 1) b.vy += Tiles.fall(k.fx) * dt; val u = max(0f, b.t / b.life); val s = c * b.s
+            if (b.s < 1) Tiles.spark(q, k, b.x, b.y, s, b.gr, u, (b.life * 9973).toInt()) else if (b.melt) { val h = c * (1 - u * .55f); q.round(b.x + c * u * .12f, b.y + (c - h) + c * u * .8f, c * (1 - u * .24f), h, c * .3f, alpha(k.grain[b.gr], (1 - u) * .95f)) } else { val z = 1 - u; q.rect(b.x, b.y + c * (1 - z) / 2, c, c * z, mix(k.grain[b.gr], Color.WHITE, if (Opt.calm) .1f else .55f * (1 - u))) }; i--
         }
         if (flash > .01f) q.rect(x - gap, top, bw + gap * 2, bh, white(flash * .35f)); val tr = g.topRow(); val dg = if (tr >= 16 && !over) (tr - 15) / 7f else 0f; danger += (min(1f, dg) - danger) * min(1f, dt * 4); if (danger > .01f) for (z in 0 until 6) q.rect(x - gap, top + z * 9, bw + gap * 2, 9f, alpha(k.bad, danger * .32f * (1 - z / 6f)))
         val inc = g.incoming.sum(); if (inc > 0) { val h = min(inc, Spec.VISIBLE) * c; q.round(rx + wall + 2, y - h, if (small) 3f else 5f, h, 2f, k.bad) }

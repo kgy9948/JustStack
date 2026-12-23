@@ -40,17 +40,17 @@ class App(var act: MainActivity) {
     init { ui.k = skin; ui.onClick = { sfx.play(Snd.Click); haptic.play(Hap.Click) } }
     fun go(s: Screen) { if (this::cur.isInitialized) cur.leave(); cur = s; fade = 1f; ui.leave(); act.lock(s is PlayScreen); redraw() }
     fun watch(file: String, from: () -> Screen) { runCatching { go(PlayScreen(this, Store.open(file), from)) }.onFailure { sfx.play(Snd.Deny) } }
-    fun applyOptions() { Opt.save(); I18n.init(act, Opt.lang); skin = Opt.skin(act); ui.k = skin; sfx.sfx = Opt.sfx / 100f; sfx.music = Opt.music / 100f; act.bars(); act.sensors(); redraw() }
+    fun applyOptions() { Opt.save(); I18n.init(act, Opt.lang); skin = Opt.skin(act); ui.k = skin; sfx.sfx = Opt.sfx / 100f; sfx.music = Opt.music / 100f; Shop.sound(this); act.bars(); act.sensors(); redraw() }
     /** 한 줄 입력 창 (주소 · 이름) */
     fun ask(title: String, value: String, max: Int, done: (String) -> Unit) { val e = android.widget.EditText(act).apply { setText(value); setSelection(text.length); isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(max)) }; android.app.AlertDialog.Builder(act).setTitle(title).setView(e).setPositiveButton(android.R.string.ok) { _, _ -> done(e.text.toString().trim()); redraw() }.setNegativeButton(android.R.string.cancel, null).show() }
     fun open(url: String) { runCatching { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
     /** 메일 앱에 앱 버전 · 기기 이름만 채워 열어 줌. 보내는 것은 사용자가 */
     fun bug() { runCatching { act.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:kgy9948@naver.com?subject=" + Uri.encode("[StackNow ${BuildConfig.VERSION_NAME} Android]") + "&body=" + Uri.encode("\n\n---\n${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")))) }.onFailure { open("https://github.com/kgy9948/StackNow/issues") } }
     fun paint(c: Canvas, dt: Float): Boolean {
-        g.c = c; c.drawColor(skin.bg); c.save(); c.scale(g.s, g.s); val bx = g.w * .95f; val by = g.h * 1.02f; for (i in 1 until 16) g.ring(bx, by, i * 40f, alpha(skin.edge, if (skin.dark) .30f else .45f), if (i % 4 == 0) 2f else 1f)
-        ui.dt = dt; ui.begin(); cur.draw(dt); ui.end(); if (fade > .01f) { g.rect(0f, 0f, g.w, g.h, alpha(skin.bg, fade)); fade -= dt * 7 }
+        g.c = c; c.drawColor(skin.bg); c.save(); c.scale(g.s, g.s); Shop.back(g, skin, 0f, 0f, g.w, g.h)
+        ui.dt = dt; ui.begin(); cur.draw(dt); ui.end(); Toast.draw(this, dt); if (fade > .01f) { g.rect(0f, 0f, g.w, g.h, alpha(skin.bg, fade)); fade -= dt * 7 }
         if (Opt.fps && frames > 60) { val n = min(frames, 240); var s = 0f; var m = 0f; var w = 0f; for (i in 1..n) { val t = times[(frames - i) and 4095]; s += t; m = max(m, t); w += work[(frames - i) and 4095] }; g.text(String.format(java.util.Locale.US, "%.0f fps · max %.1f · cpu %.2f ms", 1000 * n / s, m, w / n), g.left + 60, g.h - g.bottom - 4, 10f, skin.sub) }
-        c.restore(); return cur.animating || fade > .01f
+        c.restore(); return cur.animating || fade > .01f || Toast.on
     }
 }
 
@@ -85,7 +85,7 @@ class GameView(act: MainActivity, val app: App) : View(act) {
 class MainActivity : Activity(), SensorEventListener {
     private lateinit var view: GameView; private var sm: SensorManager? = null; private var on = false; private var resumed = false
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); Opt.load(this); I18n.init(this, Opt.lang); Store.load(this); sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager; @Suppress("DEPRECATION") val old = lastNonConfigurationInstance as? App; val a = old?.also { it.act = this; it.skin = Opt.skin(this); it.ui.k = it.skin } ?: App(this); view = GameView(this, a); setContentView(view); NowBoot.play(this, b, a.skin.dark); a.sfx.sfx = Opt.sfx / 100f; a.sfx.music = Opt.music / 100f
+        super.onCreate(b); Opt.load(this); I18n.init(this, Opt.lang); Store.load(this); Shop.init(this); Store.checkNow(); sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager; @Suppress("DEPRECATION") val old = lastNonConfigurationInstance as? App; val a = old?.also { it.act = this; it.skin = Opt.skin(this); it.ui.k = it.skin } ?: App(this); view = GameView(this, a); setContentView(view); NowBoot.play(this, b, a.skin.dark); a.sfx.sfx = Opt.sfx / 100f; a.sfx.music = Opt.music / 100f; Shop.sound(a)
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }; if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         // 화면이 낼 수 있는 가장 높은 주사율로
         @Suppress("DEPRECATION") val d = windowManager.defaultDisplay; val cm = d.mode; d.supportedModes.filter { it.physicalWidth == cm.physicalWidth && it.physicalHeight == cm.physicalHeight }.maxByOrNull { it.refreshRate }?.let { m -> window.attributes = window.attributes.apply { preferredDisplayModeId = m.modeId } }
