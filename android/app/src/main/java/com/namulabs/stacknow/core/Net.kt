@@ -25,7 +25,7 @@ class NetLink private constructor(private val c: Socket, val host: Boolean, me: 
     private val ins = DataInputStream(c.getInputStream().buffered()); private val outs = c.getOutputStream(); private val q = LinkedBlockingQueue<ByteArray>(); private val inq = ConcurrentLinkedQueue<Msg>(); @Volatile private var dead = false; private val buf = ByteBuffer.allocate(1 shl 16).order(ByteOrder.LITTLE_ENDIAN); @Volatile private var last = now()
     var peer = ""; private set; @Volatile var error: String? = null; val alive get() = !dead; val silence get() = (now() - last).toInt()
     init {
-        c.tcpNoDelay = true; c.soTimeout = 5000; val n = me.take(24).toByteArray(); outs.write("SNV2".toByteArray() + byteArrayOf(n.size.toByte()) + n); outs.flush(); if (String(rd(4)) != "SNV2") throw IOException("StackNow 가 아니거나 판이 다릅니다"); peer = clean(String(rd(ins.readUnsignedByte()))); c.soTimeout = 0
+        c.tcpNoDelay = true; c.soTimeout = 5000; val n = me.take(24).toByteArray(); outs.write("SNV2".toByteArray() + byteArrayOf(n.size.toByte()) + n); outs.flush(); if (String(rd(4)) != "SNV2") throw IOException("JustStack 이 아니거나 판이 다릅니다"); peer = clean(String(rd(ins.readUnsignedByte()))); c.soTimeout = 0
         thread(isDaemon = true, name = "net-in") { read() }; thread(isDaemon = true, name = "net-out") { try { while (true) { val b = q.take(); if (b.isEmpty()) break; outs.write(b); outs.flush() } } catch (e: Exception) { if (!dead) error = e.message; dead = true } }
     }
     private fun rd(n: Int) = ByteArray(n).also { ins.readFully(it) }; private fun le(n: Int) = ByteBuffer.wrap(rd(n)).order(ByteOrder.LITTLE_ENDIAN)

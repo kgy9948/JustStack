@@ -39,14 +39,14 @@ class Replay(val cfg: Config, val log: List<Key>, val whenMs: Long, val score: L
             fun i() = Integer.reverseBytes(r.readInt())
             fun l() = java.lang.Long.reverseBytes(r.readLong())
             fun b() = r.readByte().toInt() != 0
-            val name = ByteArray(r.readUnsignedByte()); r.readFully(name); val ver = i(); if (String(name) != "SNRP" || ver !in 1..2) throw IOException("StackNow replay")
-            fun <T> pick(a: List<T>, k: Int): T = a.getOrNull(k) ?: throw IOException("StackNow replay")
+            val name = ByteArray(r.readUnsignedByte()); r.readFully(name); val ver = i(); if (String(name) != "SNRP" || ver !in 1..3) throw IOException("JustStack replay")
+            fun <T> pick(a: List<T>, k: Int): T = a.getOrNull(k) ?: throw IOException("JustStack replay")
             val c = Config(); c.mode = pick(Mode.entries, i()); c.seed = l(); c.width = i(); c.grain = b(); c.rift = b(); c.mirror = b(); c.fade = b(); c.flow = b(); c.noHold = b(); c.touch = b()
-            c.gravity = pick(Gravity.entries, i()); c.set = pick(SetKind.entries, i()); c.previews = i(); c.goal = i(); c.seconds = i(); c.foe = i(); c.index = i(); c.challenge = b(); c.das = i(); c.arr = i(); c.softArr = i(); c.rule = 1; if (ver >= 2) { c.rule = i(); c.das100 = i(); c.move100 = i(); c.soft100 = i() }
-            if (c.width !in 4..16) throw IOException("StackNow replay")
+            c.gravity = pick(Gravity.entries, i()); c.set = pick(SetKind.entries, i()); c.previews = i(); c.goal = i(); c.seconds = i(); c.foe = i(); c.index = i(); c.challenge = b(); c.das = i(); c.arr = i(); c.softArr = i(); c.rule = 1; if (ver >= 2) { c.rule = i(); c.das100 = i(); c.move100 = i(); c.soft100 = i() }; if (ver >= 3) c.assist = i() and 1 != 0
+            if (c.width !in 4..16) throw IOException("JustStack replay")
             val w = l(); val score = l(); val lines = i(); val ticks = i(); val hash = l(); val win = i(); val n = i(); val log = ArrayList<Key>(n.coerceIn(0, 1 shl 20)); var t = 0
             repeat(n) { var d = 0; var s = 0; while (true) { val v = r.readUnsignedByte(); d = d or ((v and 0x7f) shl s); s += 7; if (v < 0x80) break }; t += d; val code = r.readUnsignedByte(); val rub = code and 0xE0 == 0x20
-                if (if (rub) code > 0x28 else (code and 0x7f) > 13) throw IOException("StackNow replay"); log.add(Key(t, code, if (rub) r.readUnsignedByte() or (r.readUnsignedByte() shl 8) else 0)) }
+                if (if (rub) code > 0x28 else (code and 0x7f) > 13) throw IOException("JustStack replay"); log.add(Key(t, code, if (rub) r.readUnsignedByte() or (r.readUnsignedByte() shl 8) else 0)) }
             Replay(c, log, ((w and 0x3FFFFFFFFFFFFFFFL) - EPOCH) / 10000, score, lines, ticks, hash, win)
         }
     }
@@ -55,8 +55,8 @@ class Replay(val cfg: Config, val log: List<Key>, val whenMs: Long, val score: L
         fun l(v: Long) = w.writeLong(java.lang.Long.reverseBytes(v))
         fun b(v: Boolean) = w.writeByte(if (v) 1 else 0)
         val c = cfg
-        w.writeByte(4); w.write("SNRP".toByteArray()); i(2); i(c.mode.ordinal); l(c.seed); i(c.width); b(c.grain); b(c.rift); b(c.mirror); b(c.fade); b(c.flow); b(c.noHold); b(c.touch)
-        i(c.gravity.ordinal); i(c.set.ordinal); i(c.previews); i(c.goal); i(c.seconds); i(c.foe); i(c.index); b(c.challenge); i(c.das); i(c.arr); i(c.softArr); i(c.rule); i(c.das100); i(c.move100); i(c.soft100)
+        w.writeByte(4); w.write("SNRP".toByteArray()); i(if (c.assist) 3 else 2); i(c.mode.ordinal); l(c.seed); i(c.width); b(c.grain); b(c.rift); b(c.mirror); b(c.fade); b(c.flow); b(c.noHold); b(c.touch)
+        i(c.gravity.ordinal); i(c.set.ordinal); i(c.previews); i(c.goal); i(c.seconds); i(c.foe); i(c.index); b(c.challenge); i(c.das); i(c.arr); i(c.softArr); i(c.rule); i(c.das100); i(c.move100); i(c.soft100); if (c.assist) i(1)
         l((whenMs * 10000 + EPOCH) or 0x4000000000000000L); l(score); i(lines); i(ticks); l(hash); i(winner); i(log.size); var t = 0
         for (k in log) { var d = k.tick - t; t = k.tick; while (d >= 0x80) { w.writeByte(d and 0x7f or 0x80); d = d shr 7 }; w.writeByte(d); w.writeByte(k.code); if (k.code and 0xE0 == 0x20) { w.writeByte(k.arg); w.writeByte(k.arg shr 8) } }
     }

@@ -12,8 +12,8 @@ android {
         applicationId = "com.namulabs.stacknow"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.4.0"
     }
     // 배포 키: android/signing/keystore.properties + release.jks (저장소에 넣지 말 것 · 잃어버리면 업데이트 불가). 없으면 debug 키
     val ksFile = rootProject.file("signing/keystore.properties")

@@ -6,10 +6,13 @@ import com.namulabs.stacknow.core.*
 import kotlin.math.*
 import kotlin.random.Random
 
+/** 어시스트가 보여 줄 자리: 추천 여럿 · 고른 하나 */
+class Marks(val some: List<Place>, val one: Place?)
+
 class BoardView(var g: Game, private val a: App, private val small: Boolean = false, private val mute: Boolean = false) {
-    private class Bit(var x: Float, var y: Float, var vx: Float, var vy: Float, var t: Float, val life: Float, val s: Float, val gr: Int, val melt: Boolean); private class Pop(val s: String, val x: Float, val y: Float, val size: Float, val c: Int, val slot: Int) { var t = 0f }
-    private val bits = ArrayList<Bit>(); private val pops = ArrayList<Pop>(); var x = 0f; var y = 0f; var cell = 10f; var bw = 0f; var bh = 0f; private var gap = 0f; private var shake = 0f; private var tilt = 0f; private var fallT = 9f; private var flash = 0f; private var warn = 0f; private var mirror = 0f; private var goneAt = g.gone.size; private var off = FloatArray(0); private var time = 0f; private var danger = 0f; private var wob = 0f
-    fun set(n: Game) { g = n; goneAt = n.gone.size; fallT = 9f }
+    private class Bit(var x: Float, var y: Float, var vx: Float, var vy: Float, var t: Float, val life: Float, val s: Float, val gr: Int, val melt: Boolean); private class Fall(val cols: IntArray, val from: IntArray, val to: IntArray, val gr: Int) { var t = 0f }; private val falls = ArrayList<Fall>(); private class Pop(val s: String, val x: Float, val y: Float, val size: Float, val c: Int, val slot: Int) { var t = 0f }
+    private val bits = ArrayList<Bit>(); private val pops = ArrayList<Pop>(); var x = 0f; var y = 0f; var cell = 10f; var bw = 0f; var bh = 0f; private var gap = 0f; private var shake = 0f; private var tilt = 0f; private var fallT = 9f; private var flash = 0f; private var warn = 0f; private var mirror = 0f; private var goneAt = g.gone.size; private var off = FloatArray(0); var marks: Marks? = null; private var time = 0f; private var danger = 0f; private var wob = 0f
+    fun set(n: Game) { g = n; goneAt = n.gone.size; fallT = 9f; falls.clear() }
     fun place(cx: Float, bottom: Float, c: Float) { val s = a.g.s; cell = max(3f, floor(c * s)) / s; bw = cell * g.w; bh = cell * Spec.VISIBLE; x = round((cx - bw / 2) * s) / s; y = round(bottom * s) / s }
     private fun px(i: Int) = x + i * cell + (if (gap == 0f) 0f else if (i < g.w / 2) -gap else gap); private fun py(v: Float) = y - (v + 1) * cell
     /** 화면 자리 → 칸 (판 밖이면 -1) */
@@ -20,7 +23,7 @@ class BoardView(var g: Game, private val a: App, private val small: Boolean = fa
         val k = a.skin; fun s(q: Snd, n: Int = 0) { if (!mute) a.sfx.play(q, n) }; fun buzz(q: Hap) { if (!mute) a.haptic.play(q) }
         for (e in g.events) when (e.t) {
             Ev.Move -> { s(Snd.Move); buzz(Hap.Tick) }; Ev.Rotate -> { s(Snd.Rotate); buzz(Hap.Tick) }; Ev.Land -> s(Snd.Land); Ev.Lock -> s(Snd.Lock); Ev.Hold -> { s(Snd.Hold); buzz(Hap.Click) }; Ev.Slot -> s(Snd.Focus); Ev.Deny -> { s(Snd.Deny); buzz(Hap.Deny) }
-            Ev.Hard -> { s(Snd.Drop); buzz(Hap.Thud); shake = min(1f, 0.25f + e.a * 0.03f) }
+            Ev.Hard -> { s(Snd.Drop); buzz(Hap.Thud); if (a.skin.drop > 0 && !Opt.calm && !small && e.a > 1) fall(e); shake = min(1f, 0.25f + e.a * 0.03f) }
             Ev.Wave -> {
                 if (goneAt > g.gone.size) goneAt = 0; var wood = 0
                 while (goneAt < g.gone.size) {
@@ -40,12 +43,16 @@ class BoardView(var g: Game, private val a: App, private val small: Boolean = fa
         g.events.clear()
     }
 
+    /** 떨어진 길: 열마다 조각의 맨 위에서 맨 아래까지 */
+    private var last = 1; private fun fall(e: Event) {
+        val cs = Spec.cells[e.b shr 2][e.b and 3]; val x0 = (e.c shr 6) - 16; val gy = (e.c and 63) - 16; val xs = cs.map { it and 7 }.distinct(); if (falls.size > 3) falls.removeAt(0); val gr = if (gy >= 0) cs.toList().firstNotNullOfOrNull { p -> val i = (gy + (p shr 3)) * g.w + x0 + (p and 7); if (i in g.g.indices && g.g[i] in 1..4) g.g[i] else null } ?: last else last; falls.add(Fall(IntArray(xs.size) { x0 + xs[it] }, IntArray(xs.size) { i -> min(Spec.VISIBLE - 1, gy + e.a + cs.filter { it and 7 == xs[i] }.maxOf { it shr 3 }) }, IntArray(xs.size) { i -> gy + cs.filter { it and 7 == xs[i] }.minOf { it shr 3 } }, gr))
+    }
     fun draw(dt: Float) {
         val q = a.g; val k = a.skin; val t = a.tiles; time += dt; fallT += dt; shake *= exp(-dt * 16); tilt *= exp(-dt * 9); flash *= exp(-dt * 10); mirror *= exp(-dt * 6); wob *= exp(-dt * 7); val W = g.w; val c = cell
         val want = if (g.riftOn) c * 0.28f else 0f; gap += (want - gap) * min(1f, dt * 12); if (abs(gap - want) < 0.05f) gap = want; val sh = if (Opt.calm) 0f else 0.7f
         q.c.save(); q.c.translate(tilt * 5 * sh + (if (wob > 0.02f) sin(time * 70) * wob * 5 * sh else 0f), shake * 7 * sh); val top = y - bh; val wall = if (small) 2f else 4f
         for (p in 0..1) q.rect(px(p * W / 2), top, c * (if (p == 0) W / 2 else W - W / 2), bh, k.tray); for (i in 1 until W step 2) q.rect(px(i), top, c, bh, k.grid)
-        val rim = mix(k.edge, k.bad, if (g.riftOn) 0.7f else 0f); val lx = px(0) - wall; val rx = px(W - 1) + c; q.round(lx, top - 5, wall, bh + 5 + wall, wall / 2, rim); q.round(rx, top - 5, wall, bh + 5 + wall, wall / 2, rim); q.round(lx, y, px(W / 2 - 1) + c - lx + 1, wall, wall / 2, rim); q.round(px(W / 2), y, rx + wall - px(W / 2), wall, wall / 2, rim)
+        val rim = mix(k.edge, k.bad, if (g.riftOn) 0.7f else 0f); val lx = px(0) - wall; val rx = px(W - 1) + c; if (small || k.frame == 0 || gap > 0) { q.round(lx, top - 5, wall, bh + 5 + wall, wall / 2, rim); q.round(rx, top - 5, wall, bh + 5 + wall, wall / 2, rim); q.round(lx, y, px(W / 2 - 1) + c - lx + 1, wall, wall / 2, rim); q.round(px(W / 2), y, rx + wall - px(W / 2), wall, wall / 2, rim) } else Deco.frame(q, k, k.frame, px(0), rx, top, y, wall, c, rim, warn, if (Opt.calm) 0f else time)
         val wn = !g.riftOn && g.cfg.rift && g.cfg.grain && g.riftCount <= Spec.RIFT_WARN && g.phase != Phase.Over && W >= 8; warn += ((if (wn) 1 - (g.riftCount - 1f) / Spec.RIFT_WARN else 0f) - warn) * min(1f, dt * 8)
         if (warn > 0.02f || gap > 0) { val mx = x + bw / 2; val n = (Spec.VISIBLE * (if (gap > 0) 1f else warn)).toInt(); var ax = mx; var ay = y; for (i in 1..n) { val bx = mx + ((i * 7919 % 5) - 2) * (if (gap > 0) gap * .22f else c * .09f); val by = y - i * c; q.line(ax, ay, bx, by, alpha(k.bad, if (gap > 0) .55f else .9f), 2f); ax = bx; ay = by } }
         // 놓인 칸
@@ -58,7 +65,8 @@ class BoardView(var g: Game, private val a: App, private val small: Boolean = fa
         // 떨어지는 조각
         if (g.hasPiece && g.phase == Phase.Play) {
             val cs = Spec.cells[g.cur.shape][g.r]; val gy = g.ghostY(); val sink = if (g.crushArmed) g.crushSink() else 0
-            if (Opt.ghost || sink > 0 || g.rootArmed) for (p in cs) {
+            val mk = marks; if (mk != null) { mk.some.forEachIndexed { i, p -> if (!p.same(mk.one)) place(q, p, if (i == 0) .20f else .12f, if (mk.one != null) .4f else if (i == 0) 1f else .75f, hTop) }; mk.one?.let { place(q, it, .42f, 1f, hTop) } }
+            else if (Opt.ghost || sink > 0 || g.rootArmed) for (p in cs) {
                 val m = Tiles.near(cs, p); val cy = gy + (p shr 3) - sink; if (cy >= hTop) continue; val sx = px(g.x + (p and 7)); val sy = py(cy.toFloat()); t.ghost(q, k, sx, sy, c, g.cur.grain, m, if (sink > 0) .36f else .18f)
                 if (g.rootArmed) for (z in 1..Spec.ROOT) { val ry = cy - z; if (ry < 0 || g.filled(g.x + (p and 7), ry) || (p - z * 8 >= 0 && cs.contains(p - z * 8))) break; q.rect(px(g.x + (p and 7)) + c * .2f, py(ry.toFloat()), c * .6f, c, alpha(k.grain[2], .45f)) }
             }
@@ -66,6 +74,8 @@ class BoardView(var g: Game, private val a: App, private val small: Boolean = fa
             for (p in cs) { val sx = px(g.x + (p and 7)); val sy = py(g.y + (p shr 3) - part); t.draw(q, sx, sy, c, g.cur.grain, Tiles.near(cs, p), false); if (lk > 0) q.rect(sx, sy, c, c, white(lk * .32f)) }
             if (g.rootArmed || g.crushArmed) { val ac = k.grain[if (g.crushArmed) 3 else 2]; for (p in cs) { val sx = px(g.x + (p and 7)) + c / 2; val sy = py(g.y + (p shr 3) - part) + c / 2; q.dot(sx, sy, c * .22f, white(.9f)); q.dot(sx, sy, c * .15f, ac) } }
         }
+        if (g.hasPiece) last = g.cur.grain; var fi = falls.size - 1
+        while (fi >= 0) { val f = falls[fi]; f.t += dt / Deco.DROP; if (f.t >= 1) falls.removeAt(fi) else for (i in f.cols.indices) if (f.from[i] > f.to[i]) Deco.drop(q, k, k.drop, px(f.cols[i].coerceIn(0, W - 1)), py(f.from[i].toFloat()), py(f.to[i].toFloat()), c, f.gr, f.t, f.cols[i] * 7 + i); fi-- }
         // 문지르는 손끝
         if (g.rubbing) { val i = g.rubAt; val sx = px(i % W) + c / 2; val sy = py((i / W).toFloat()) + c / 2; q.ring(sx, sy, c * (.9f + .12f * sin(time * 12)), k.accent, 3f); for (z in 0 until Spec.RUB_CELLS) q.dot(sx + (z - 2) * c * .45f, sy - c * 1.9f, c * .16f, if (z < g.rubLeft) k.accent else k.edge) }
         var i = bits.size - 1
@@ -78,6 +88,11 @@ class BoardView(var g: Game, private val a: App, private val small: Boolean = fa
         i = pops.size - 1
         while (i >= 0) { val p = pops[i]; p.t += dt; if (p.t > 1.15f) { pops.removeAt(i); i--; continue }; val al = min(1f, p.t * 12) * min(1f, (1.15f - p.t) * 4); val yy = p.y - p.t * 20; val mw = q.measure(p.s, p.size, 800) + 20; q.round(p.x - mw / 2, yy - p.size * .78f, mw, p.size * 1.56f, p.size * .5f, alpha(k.bg, al * .82f)); q.text(p.s, p.x, yy, p.size, alpha(p.c, al), Al.C, 800); i-- }
         q.c.restore()
+    }
+    /** 어시스트가 고른 자리 하나. 파고들기를 준비했으면 실제로 멈출 깊이로 */
+    private fun place(q: Gfx, p: Place, fill: Float, al: Float, top: Int) {
+        val w = g.w; val low = p.cells[0] / w; val sink = if (g.crushArmed) min(Spec.CRUSH, low) else 0
+        for (c in p.cells) { val x = c % w; val y = c / w - sink; if (y >= top) continue; var m = 0; if (x > 0 && p.has(c - 1)) m = 1; if (x < w - 1 && p.has(c + 1)) m = m or 2; if (p.has(c + w)) m = m or 4; if (p.has(c - w)) m = m or 8; a.tiles.ghost(q, a.skin, px(x), py(y.toFloat()), cell, g.cur.grain, m, fill, al) }
     }
     private fun join(i: Int, j: Int): Boolean { val gi = g.g[i]; val gj = g.g[j]; if (gj == 0 || g.mask[j]) return false; if (g.id[i] != 0 && g.id[i] == g.id[j] && gi == gj) return true; return g.bond[i] && g.bond[j] && (gi == gj || gi == 4 || gj == 4) }
 }

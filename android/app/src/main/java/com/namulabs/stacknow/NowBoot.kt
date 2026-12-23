@@ -79,7 +79,7 @@ internal class BootView(c: Context, private val back: Int) : View(c) {
     private fun finish() { if (anim == null) return; halt(); post { (parent as? ViewGroup)?.removeView(this) } }
     override fun onDetachedFromWindow() { halt(); NowBoot.showing = false; super.onDetachedFromWindow() }
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) finish(); return true }
+    override fun onTouchEvent(e: MotionEvent): Boolean { if (ms >= BootScene.MS) return false; if (e.actionMasked == MotionEvent.ACTION_DOWN) finish(); return true }   // 화면이 열리기 시작하면 아래의 메뉴가 바로 눌림
 
     override fun onDraw(g: Canvas) {
         val cx = width / 2f; val cy = height / 2f

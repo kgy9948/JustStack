@@ -1,4 +1,4 @@
-// StackNow 전용 규격 (src/Core/Spec.cs 와 같은 규칙). 화면과 관계없는 정수 계산만 쓴다 — 같은 씨앗 → PC 와 같은 결과
+// JustStack 전용 규격 (src/Core/Spec.cs 와 같은 규칙). 화면과 관계없는 정수 계산만 쓴다 — 같은 씨앗 → PC 와 같은 결과
 package com.namulabs.stacknow.core
 
 import kotlin.math.max
@@ -85,11 +85,13 @@ data class Config(
     var challenge: Boolean = true, var das: Int = 36, var arr: Int = 6, var softArr: Int = 6,
     // 규칙 2: 0.01 ms · 1초에 몇 칸 × 100 (0 = 즉시)
     var rule: Int = 2, var das100: Int = 15000, var move100: Int = 4000, var soft100: Int = 4000,
+    // 어시스트로 둔 판인가 (규칙은 같고 기록만 따로)
+    var assist: Boolean = false,
 ) {
     fun key(): String = mode.name + when (mode) { Mode.Sprint -> "$goal"; Mode.Timed -> "$seconds"; Mode.Versus -> "$foe"; Mode.Puzzle -> "$index"; else -> "" } + "|" + variant()
     fun variant(): String {
         val s = StringBuilder("w$width"); if (!grain) s.append("-plain"); if (!rift || !grain) s.append("-norift"); if (mirror) s.append("-mirror"); if (fade) s.append("-fade"); if (flow) s.append("-flow")
-        if (noHold) s.append("-nohold"); if (gravity != Gravity.Normal) s.append("-$gravity"); if (set != SetKind.Full) s.append("-$set"); if (previews == 0) s.append("-blind"); if (touch) s.append("-touch"); return s.toString()
+        if (noHold) s.append("-nohold"); if (gravity != Gravity.Normal) s.append("-$gravity"); if (set != SetKind.Full) s.append("-$set"); if (previews == 0) s.append("-blind"); if (touch) s.append("-touch"); if (assist) s.append("-assist"); return s.toString()
     }
     val endless get() = mode == Mode.Endless || mode == Mode.Quad || mode == Mode.Penta
     companion object {

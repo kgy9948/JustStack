@@ -12,7 +12,7 @@ import kotlin.math.max
 class LobbyScreen(a: App, private val c: Config, private val from: () -> Screen) : Screen(a) {
     @Volatile private var host: NetHost? = null; private var find: NetFinder? = null; private var msg: String? = null; @Volatile private var joined: NetLink? = null; @Volatile private var fail: String? = null; private var busy = false; private var match: NetMatch? = null; private var t = 0f; private var ips: List<String> = emptyList()
     // 폰은 화면이 켜져 있어도 방송 신호를 걸러 내므로 방을 찾는 동안만 받게 함
-    private val lock = runCatching { (a.act.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("StackNow").apply { setReferenceCounted(false); acquire() } }.getOrNull()
+    private val lock = runCatching { (a.act.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("JustStack").apply { setReferenceCounted(false); acquire() } }.getOrNull()
     init { find = runCatching { NetFinder() }.onFailure { msg = it.message }.getOrNull() }
     override val animating get() = true
     override fun leave() { val f = find; find = null; val h = host; host = null; thread { f?.close(); h?.close() }; if (match == null) joined?.close(); runCatching { lock?.release() } }
@@ -35,6 +35,6 @@ class LobbyScreen(a: App, private val c: Config, private val from: () -> Screen)
         for ((i, r) in rooms.withIndex()) { if (u.card("r$i", x, y, w, 54f) && !busy) join("${r.at.address.hostAddress}:${r.at.port}"); g.fit(r.name, x + 16, y + 19, 15.5f, w * .6f, k.text, Al.L, 700); g.text(Menu.famName(r.set) + "  ·  " + r.at.address.hostAddress, x + 16, y + 38, 12f, k.sub); g.text(T("들어가기 ›"), x + w - 16, y + 27, 14f, k.accent, Al.R, 700); y += 62 }
         y += 10; val hw = (w - 8) / 2; if (u.button("addr", x, y, hw, 46f, T("주소로 들어가기"), 0, 14f) && !busy) a.ask(T("주소로 들어가기"), Opt.sp.getString("net.last", "")!!, 60) { if (it.isNotEmpty()) { Opt.sp.edit().putString("net.last", it).apply(); join(it) } }
         if (u.button("nick", x + hw + 8, y, hw, 46f, T("내 이름") + ": " + Opt.nick, 0, 14f)) a.ask(T("내 이름"), Opt.nick, 16) { if (it.isNotEmpty()) { Opt.nick = it; Opt.save() } }; y += 58
-        msg?.let { y += g.para(T(it), x, y, w, 14f, if (busy) k.accent else k.bad, 600) + 8 }; g.para(T("다른 집 · 다른 네트워크에 있는 사람과는 Tailscale 같은 VPN 으로 묶거나, 방을 만드는 쪽 공유기에서 TCP 47824 를 열어야 합니다. StackNow 는 중계 서버를 두지 않습니다."), x, y, w, 12f, k.sub)
+        msg?.let { y += g.para(T(it), x, y, w, 14f, if (busy) k.accent else k.bad, 600) + 8 }; g.para(T("다른 집 · 다른 네트워크에 있는 사람과는 Tailscale 같은 VPN 으로 묶거나, 방을 만드는 쪽 공유기에서 TCP 47824 를 열어야 합니다. JustStack 은 중계 서버를 두지 않습니다."), x, y, w, 12f, k.sub)
     }
 }

@@ -18,6 +18,8 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
     @JvmField val g = IntArray(n); @JvmField val id = IntArray(n); @JvmField val born = IntArray(n); @JvmField val bond = BooleanArray(n); @JvmField val mask = BooleanArray(n)
     @JvmField var cur = Piece(0, 1); @JvmField var x = 0; @JvmField var y = 0; @JvmField var r = 0; @JvmField var hasPiece = false; @JvmField var grounded = false
     private var fall = 0; private var lock = 0; private var resets = 0; private var lowest = 0; private var up = 0; private var lastRot = false; val lockLeft get() = lock
+    /** 이 조각이 위로 밀린 횟수 · 저절로 바닥까지 떨어지는 빠르기인가 (자리 찾기) */
+    val upKicks get() = up; val instant get() = fallNow() == 0
     @JvmField val queue = ArrayList<Piece>(40); @JvmField var slots = Array(3) { Slot() }; @JvmField var slotsOpen = 1; @JvmField var sel = 0; @JvmField var extraLeft = 0; @JvmField var holdUsed = false
     @JvmField val charge = IntArray(4); @JvmField var rootArmed = false; @JvmField var crushArmed = false; @JvmField var facing = 1
     @JvmField var riftOn = false; @JvmField var riftCount = Spec.RIFT_EVERY; private var hand = false
@@ -146,7 +148,7 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
         if (a == Act.Right && dir > 0) { dir = if (down[Act.Left.ordinal]) -1 else 0; das = 0; arr = 0; if (dir != 0) facing = dir }
     }
     fun releaseAll() { for (a in Act.entries) if (down[a.ordinal]) release(a) }
-    fun hardDrop() { if (!hasPiece) return; val gy = ghostY(); val d = y - gy; if (d > 0) lastRot = false; y = gy; emit(Ev.Hard, d); lockPiece() }
+    fun hardDrop() { if (!hasPiece) return; val gy = ghostY(); val d = y - gy; if (d > 0) lastRot = false; y = gy; emit(Ev.Hard, d, cur.shape * 4 + r, (x + 16) * 64 + gy + 16); lockPiece() }   // b · c 는 자취 그리기용
     private fun cycleSlot() { if (slotsOpen < 2) { emit(Ev.Deny); return }; sel = (sel + 1) % slotsOpen; emit(Ev.Slot, sel) }
     private fun doHold() {
         if (!hasPiece || cfg.noHold || (holdUsed && !freeHold)) { emit(Ev.Deny); return }

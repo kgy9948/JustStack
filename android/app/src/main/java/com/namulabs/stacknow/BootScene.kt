@@ -1,4 +1,4 @@
-// StackNow 부팅 애니메이션 장면 (NowKit/Boot/gen_boot.py 가 만든 파일. 고치려면 거기서)
+// JustStack 부팅 애니메이션 장면 (NowKit/Boot/gen_boot.py 가 만든 파일. 고치려면 거기서)
 package com.namulabs.stacknow
 
 internal object BootScene {

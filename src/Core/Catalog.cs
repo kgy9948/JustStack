@@ -31,6 +31,7 @@ namespace StackNow.Core
             {
                 var l = raw.TrimEnd('\r'); if (l.Length == 0 || l[0] == '#') continue; var f = l.Split('\t');
                 if (f[0] == "ach") { Achs.Add(new Ach { Id = f[1], Stat = f[2], Goal = double.Parse(f[3], CultureInfo.InvariantCulture), Reward = int.Parse(f[4]), Name = f[5], Desc = f[6], Group = f[7] }); continue; }
+                if (f[0] != "item") continue;   // set(묶음)은 아직 Android 에만
                 var it = new Item { Id = f[1], Kind = f[2], Price = int.Parse(f[3]), Name = f[4], Desc = f[5] }; if (f.Length > 6) foreach (var p in f[6].Split(';')) { int e = p.IndexOf('='); if (e > 0) it.P[p.Substring(0, e)] = p.Substring(e + 1); }
                 Items.Add(it);
             }

@@ -8,8 +8,6 @@ import com.namulabs.stacknow.core.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -28,18 +26,22 @@ fun T(s: String) = I18n.t(s)
 object Opt {
     lateinit var sp: SharedPreferences
     var theme = "auto"; var lang = "auto"; var control = 0; var lefty = false; var sens = 1f; var das = 130f; var mv = 40f; var sdf = 40f; var family = 0; var nick = ""; var ghost = true; var patterns = false; var calm = false; var haptic = true; var motion = true; var sfx = 80; var music = 40; var previews = 5; var fps = false; var update = true; var ready = false
+    // 단추: 크기(0.8~1.6) · 진하기 · 예전 배치 · 튕기기 세기 · 저절로 굳은 직후의 바로 내리기 막기 / 어시스트: 먼저 보여 줄 자리 수 · 한 번 더 눌러 놓기 · 설명을 봤는가
+    var pad = 1f; var padAlpha = 1f; var padOld = false; var flick = 1f; var guard = true; var asCount = 3; var asAsk = false; var asSeen = false
+    fun spots(k: String) = Pads.read(sp.getString(k, "")!!); fun saveSpots(k: String, m: Map<String, Pads.Spot>) = sp.edit().apply { if (m.isEmpty()) remove(k) else putString(k, Pads.write(m)) }.apply()
     fun load(c: Context) {
-        sp = c.getSharedPreferences("stacknow", Context.MODE_PRIVATE); theme = sp.getString("theme", "auto")!!; lang = sp.getString("lang", "auto")!!; control = sp.getInt("control", 0).coerceIn(0, 2); lefty = sp.getBoolean("lefty", false); sens = sp.getFloat("sens", 1f); das = sp.getFloat("das2", 130f); mv = sp.getFloat("mv", 40f); sdf = sp.getFloat("sdf", 40f); family = sp.getInt("family", 0).coerceIn(0, 3); nick = sp.getString("nick", "")!!.ifEmpty { "Stacker ${(100..999).random()}".also { sp.edit().putString("nick", it).apply() } }
+        sp = c.getSharedPreferences("stacknow", Context.MODE_PRIVATE); theme = sp.getString("theme", "auto")!!; lang = sp.getString("lang", "auto")!!; control = sp.getInt("control", 0).coerceIn(0, 3); lefty = sp.getBoolean("lefty", false); sens = sp.getFloat("sens", 1f); das = sp.getFloat("das2", 130f); mv = sp.getFloat("mv", 40f); sdf = sp.getFloat("sdf", 40f); family = sp.getInt("family", 0).coerceIn(0, 3); nick = sp.getString("nick", "")!!.ifEmpty { "Stacker ${(100..999).random()}".also { sp.edit().putString("nick", it).apply() } }
         ghost = sp.getBoolean("ghost", true); patterns = sp.getBoolean("patterns", false); calm = sp.getBoolean("calm", false); haptic = sp.getBoolean("haptic", true); motion = sp.getBoolean("motion", true); sfx = sp.getInt("sfx", 80); music = sp.getInt("music", 40); previews = sp.getInt("previews", 5); fps = sp.getBoolean("fps", false); update = sp.getBoolean("update", true); ready = sp.getBoolean("ready", false)
+        pad = sp.getFloat("pad", 1f).coerceIn(.8f, 1.6f); padAlpha = sp.getFloat("padAlpha", 1f).coerceIn(.3f, 1f); padOld = sp.getBoolean("padOld", false); flick = sp.getFloat("flick", 1f).coerceIn(.5f, 2f); guard = sp.getBoolean("guard", true); asCount = sp.getInt("asCount", 3).coerceIn(0, 5); asAsk = sp.getBoolean("asAsk", false); asSeen = sp.getBoolean("asSeen", false)
     }
-    fun save() = sp.edit().putString("theme", theme).putString("lang", lang).putInt("control", control).putBoolean("lefty", lefty).putFloat("sens", sens).putFloat("das2", das).putFloat("mv", mv).putFloat("sdf", sdf).putInt("family", family).putString("nick", nick).putBoolean("ghost", ghost).putBoolean("patterns", patterns).putBoolean("calm", calm).putBoolean("haptic", haptic).putBoolean("motion", motion).putInt("sfx", sfx).putInt("music", music).putInt("previews", previews).putBoolean("fps", fps).putBoolean("update", update).putBoolean("ready", ready).apply()
+    fun save() = sp.edit().putString("theme", theme).putString("lang", lang).putInt("control", control).putBoolean("lefty", lefty).putFloat("sens", sens).putFloat("das2", das).putFloat("mv", mv).putFloat("sdf", sdf).putInt("family", family).putString("nick", nick).putBoolean("ghost", ghost).putBoolean("patterns", patterns).putBoolean("calm", calm).putBoolean("haptic", haptic).putBoolean("motion", motion).putInt("sfx", sfx).putInt("music", music).putInt("previews", previews).putBoolean("fps", fps).putBoolean("update", update).putBoolean("ready", ready).putFloat("pad", pad).putFloat("padAlpha", padAlpha).putBoolean("padOld", padOld).putFloat("flick", flick).putBoolean("guard", guard).putInt("asCount", asCount).putBoolean("asAsk", asAsk).putBoolean("asSeen", asSeen).apply()
     fun skin(c: Context) = if (theme == "dark" || (theme == "auto" && (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)) skinOf(true) else skinOf(false)
-    private fun skinOf(dark: Boolean) = Skin.make(dark, Shop.use("theme"), Shop.use("block"), Shop.use("ghost"), Shop.use("fx"))
+    private fun skinOf(dark: Boolean) = Skin.make(dark, Catalog.look.associateWith { Shop.use(it) })
 
     const val MAX_SPEED = 150f
     private fun key(m: Mode, s: SetKind) = "mode.$m" + Menu.famOf(s).let { if (it == SetKind.Full) "" else ".$it" }
     fun mode(m: Mode, fam: SetKind = Menu.fams[family]): Config {
-        val c = Config.of(m); c.set = fam; if (m != Mode.Four && m != Mode.Practice) c.touch = true; val s = sp.getString(key(m, fam), "")!!; if (s.isEmpty()) return c
+        val c = Config.of(m); c.set = fam; if (m != Mode.Four && m != Mode.Practice) c.touch = true; c.assist = control == 3; val s = sp.getString(key(m, fam), "")!!; if (s.isEmpty()) return c
         for (p in s.split(';')) { val (k, x) = p.split('=').takeIf { it.size == 2 } ?: continue; val v = x.toIntOrNull() ?: continue; val b = v == 1
             when (k) { "w" -> if (m != Mode.Four && (v == 8 || v == 12 || v == 16)) c.width = v; "g" -> c.grain = b; "r" -> c.rift = b; "m" -> c.mirror = b; "f" -> c.fade = b; "o" -> c.flow = b; "h" -> c.noHold = b; "p" -> c.touch = b; "v" -> c.gravity = Gravity.entries.getOrElse(v) { c.gravity }; "s" -> if (fam == SetKind.Four && v == SetKind.Zig.ordinal) c.set = SetKind.Zig; "n" -> c.goal = v.coerceIn(1, 200); "t" -> c.seconds = v.coerceIn(10, 3600); "e" -> c.foe = v.coerceIn(0, 5); "c" -> c.challenge = b } }
         return c
@@ -47,7 +49,7 @@ object Opt {
     fun saveMode(c: Config) { fun b(v: Boolean) = if (v) 1 else 0
     sp.edit().putString(key(c.mode, c.set), "w=${c.width};g=${b(c.grain)};r=${b(c.rift)};m=${b(c.mirror)};f=${b(c.fade)};o=${b(c.flow)};h=${b(c.noHold)};p=${b(c.touch)};v=${c.gravity.ordinal};s=${c.set.ordinal};n=${c.goal};t=${c.seconds};e=${c.foe};c=${b(c.challenge)}").apply() }
     /** 조작 느낌 · 미리 보기 · 씨앗을 넣어 시작할 준비 */
-    fun ready(c: Config) = c.copy(seed = System.nanoTime() xor (System.currentTimeMillis() shl 20), previews = previews).also { speeds(it) }
+    fun ready(c: Config) = c.copy(assist = false, seed = System.nanoTime() xor (System.currentTimeMillis() shl 20), previews = previews).also { speeds(it) }
     fun speeds(c: Config) = c.also { it.das100 = (das * 100).roundToInt(); it.move100 = (mv * 100).roundToInt(); it.soft100 = (sdf * 100).roundToInt() }
 }
 
@@ -87,6 +89,8 @@ object Store {
     var lastCoins = 0; var coins: Int get() = sub("shop").optInt("coins", Catalog.START).coerceIn(0, 9999999); private set(v) { sub("shop").put("coins", v) }
     fun owned(i: Item) = i.price == 0 || (if (i.price > 0) sub("owned").has(i.id) else i.need?.let { achDone(it) } ?: (paidLevel >= i.level))
     fun buy(i: Item): Boolean { if (i.price <= 0 || owned(i) || coins < i.price) return false; coins -= i.price; sub("owned").put(i.id, System.currentTimeMillis()); checkAch(); save(); return true }
+    /** 묶음 사기: 가지지 않은 것만 깎은 값으로 */
+    fun buy(b: ItemSet): Boolean { val l = b.items.filter { !owned(it) }; val p = b.price { owned(it) }; if (l.isEmpty() || l.any { it.price <= 0 } || coins < p) return false; coins -= p; for (i in l) sub("owned").put(i.id, System.currentTimeMillis()); checkAch(); save(); return true }
     fun achDone(id: String) = sub("ach").has(id); val achCount get() = Catalog.achs.count { achDone(it.id) }; fun stat(k: String): Double = when (k) {
         "puzzle", "lesson" -> doneCount(k).toDouble(); "owned" -> Catalog.items.count { it.price > 0 && owned(it) }.toDouble(); "gifts" -> Catalog.items.count { it.price < 0 && owned(it) }.toDouble(); "achs" -> achCount.toDouble(); "level" -> paidLevel.toDouble(); "hours" -> total("ticks") / 240 / 3600
         "modes" -> Menu.modes.count { total("plays.$it") > 0 }.toDouble(); "score" -> recs { true }.maxOfOrNull { it.score.toDouble() } ?: 0.0; "survive" -> recs { it.startsWith("Survive") }.maxOfOrNull { it.value / 240 } ?: 0.0; else -> total(k)
@@ -103,21 +107,4 @@ object Store {
     fun checkNow() { if (checkAch()) save() }
     /** 기록만 지움: 코인 · 산 물건 · 달성한 도전과제는 남김 */
     fun wipe() { for (k in listOf("puzzle", "lesson")) for (q in ever(k)) sub("paid").put(q, true); sub("shop").put("xp", Catalog.xp { if (it == "puzzle" || it == "lesson") 0.0 else stat(it) } + xp0); val n = JSONObject(); for (k in listOf("shop", "owned", "ach", "paid")) n.put(k, sub(k)); d = n; save(); replays.listFiles()?.forEach { it.delete() } }
-}
-
-/** 새 버전 확인: 사이트의 releases.json 만 읽음 (사용자 · 기기 정보는 보내지 않음) */
-object Update {
-    @Volatile var latest: String? = null; @Volatile var state = ""; const val PAGE = "https://github.com/kgy9948/StackNow/releases/latest"
-    fun check(force: Boolean, done: () -> Unit) {
-        val sp = Opt.sp; latest = sp.getString("upd.tag", null)?.takeIf { newer(it, BuildConfig.VERSION_NAME) }; if (!force && (!Opt.update || System.currentTimeMillis() - sp.getLong("upd.time", 0) < 6 * 3600_000L)) return; state = "확인 중…"
-        Thread {
-            state = runCatching {
-                val c = URL("https://kgy9948.github.io/releases.json").openConnection() as HttpURLConnection; c.connectTimeout = 6000; c.readTimeout = 6000; c.setRequestProperty("User-Agent", "StackNow-update-check")
-                val a = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONObject("repos").optJSONArray("StackNow"); var tag = ""
-                for (i in 0 until (a?.length() ?: 0)) { val r = a!!.getJSONObject(i); if (r.optBoolean("prerelease")) continue; val fs = r.optJSONArray("assets") ?: continue; if ((0 until fs.length()).any { fs.getJSONObject(it).optString("name").endsWith(".apk") }) { tag = r.optString("tag_name").removePrefix("v"); break } }
-                sp.edit().putString("upd.tag", tag).putLong("upd.time", System.currentTimeMillis()).apply(); latest = tag.takeIf { newer(it, BuildConfig.VERSION_NAME) }; if (latest == null) "최신 버전입니다" else ""
-            }.getOrDefault("확인하지 못했습니다"); done()
-        }.apply { isDaemon = true }.start()
-    }
-    private fun newer(a: String, b: String): Boolean { val x = a.split('.').map { it.toIntOrNull() ?: 0 }; val y = b.split('.').map { it.toIntOrNull() ?: 0 }; for (i in 0 until maxOf(x.size, y.size)) { val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }; if (d != 0) return d > 0 }; return false }
 }

@@ -11,11 +11,16 @@ class Item(val id: String, val kind: String, val price: Int, val name: String, v
 }
 class Ach(val id: String, val stat: String, val goal: Double, val reward: Int, val name: String, val desc: String, val group: String = "")
 
+/** 어울리는 물건 묶음: 가지지 않은 것의 값을 더해 4분의 1 깎음 (5 코인 단위) */
+class ItemSet(val id: String, val name: String, val desc: String, private val ids: List<String>) { val items get() = ids.mapNotNull { Catalog.get(it) }; fun price(owned: (Item) -> Boolean) = items.filter { !owned(it) }.sumOf { it.price } * 3 / 20 * 5 }
+
 object Catalog {
-    const val START = 300; const val PUZZLE = 15; const val LESSON = 10; val kinds = listOf("block", "theme", "bgm", "sfx", "ghost", "fx"); val items = ArrayList<Item>(); val achs = ArrayList<Ach>()
+    const val START = 300; const val PUZZLE = 15; const val LESSON = 10; val kinds = listOf("block", "theme", "back", "frame", "bgm", "sfx", "ghost", "fx", "drop", "num", "pad", "title"); val items = ArrayList<Item>(); val achs = ArrayList<Ach>(); val sets = ArrayList<ItemSet>()
+    /** 화면 모습을 정하는 종류 (Skin 이 하나로 합침) */
+    val look = listOf("theme", "block", "ghost", "fx", "frame", "drop", "num", "pad", "back")
     fun load(t: String) {
-        items.clear(); achs.clear()
-        for (l in t.lineSequence()) { if (l.isEmpty() || l[0] == '#') continue; val f = l.split('\t'); if (f[0] == "ach") achs.add(Ach(f[1], f[2], f[3].toDouble(), f[4].toInt(), f[5], f[6], f[7])) else items.add(Item(f[1], f[2], f[3].toInt(), f[4], f[5], (f.getOrNull(6) ?: "").split(';').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') })) }
+        items.clear(); achs.clear(); sets.clear()
+        for (l in t.lineSequence()) { if (l.isEmpty() || l[0] == '#') continue; val f = l.split('\t'); if (f[0] == "ach") achs.add(Ach(f[1], f[2], f[3].toDouble(), f[4].toInt(), f[5], f[6], f[7])) else if (f[0] == "set") sets.add(ItemSet(f[1], f[2], f[3], f[4].split(','))) else items.add(Item(f[1], f[2], f[3].toInt(), f[4], f[5], (f.getOrNull(6) ?: "").split(';').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') })) }
     }
     fun get(id: String?) = items.firstOrNull { it.id == id }; fun ach(id: String?) = achs.firstOrNull { it.id == id }; fun of(kind: String) = items.filter { it.kind == kind }; fun gift(a: Ach) = items.firstOrNull { it.need == a.id }
     // 레벨: 통계에서 바로 계산해서 예전 기록도 그대로 쳐 줌 (PC 판과 같은 식)
