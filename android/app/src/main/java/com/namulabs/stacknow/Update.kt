@@ -31,17 +31,19 @@ object Update {
     enum class St { Idle, Checking, Latest, Found, Loading, Allow, Installing, Failed }
     @Volatile var st = St.Idle; private set; @Volatile var why = ""; private set; @Volatile var found: Release? = null; private set; @Volatile var part = 0f; private set; val latest get() = found?.ver
     private lateinit var app: Context; private var redraw: () -> Unit = {}; private var file: File? = null
+    /** 사용자가 직접 확인하는 중인가: 켤 때의 조용한 확인이 끝나기 전에 화면을 열어도 결과를 알려 줌 */
+    @Volatile private var loud = false
 
     fun start(c: Context) {
         app = c.applicationContext; File(app.cacheDir, "update").listFiles()?.forEach { if (st != St.Loading && st != St.Installing) it.delete() }
     }
     /** 앱을 켤 때(force 아님)는 여섯 시간에 한 번만, 조용히 */
     fun check(force: Boolean, done: () -> Unit) {
-        redraw = done; val sp = Opt.sp; if (!force && (!Opt.update || System.currentTimeMillis() - sp.getLong("upd.time", 0) < 6 * 3600_000L && found == null && sp.getString("upd.tag", "")!!.let { it.isEmpty() || !newer(it, BuildConfig.VERSION_NAME) })) return
+        redraw = done; if (force) loud = true; val sp = Opt.sp; if (!force && (!Opt.update || System.currentTimeMillis() - sp.getLong("upd.time", 0) < 6 * 3600_000L && found == null && sp.getString("upd.tag", "")!!.let { it.isEmpty() || !newer(it, BuildConfig.VERSION_NAME) })) return
         if (st == St.Checking || st == St.Loading || st == St.Installing) return; st = St.Checking
         thread(isDaemon = true, name = "update-check") {
             val r = runCatching { newest() }; val v = r.getOrNull(); sp.edit().putLong("upd.time", System.currentTimeMillis()).putString("upd.tag", v?.ver ?: "").apply()
-            if (r.isFailure) { st = if (force) St.Failed else St.Idle; why = "새 버전을 확인하지 못했습니다. 인터넷 연결을 확인해 주세요." } else if (v != null && newer(v.ver, BuildConfig.VERSION_NAME)) { found = v; st = St.Found } else { found = null; st = St.Latest }; redraw()
+            if (r.isFailure) { st = if (loud) St.Failed else St.Idle; why = "새 버전을 확인하지 못했습니다. 인터넷 연결을 확인해 주세요." } else if (v != null && newer(v.ver, BuildConfig.VERSION_NAME)) { found = v; st = St.Found } else { found = null; st = St.Latest }; loud = false; redraw()
         }
     }
     private fun newest(): Release? {

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.0 베타 (Android 먼저) — 터치 어시스트 · 새 단추 · 넓어진 상점 · Touch assist, new buttons, a bigger shop
+- **터치 어시스트**: 밀지 않고 판을 톡 치면, 지금 조각이 그곳에 가장 잘 맞는 자리로 들어갑니다. 실제로 움직여 갈 수 있는 자리만 나오고(끼워 넣기 포함), 손을 떼면 바로 놓기와 한 번 더 짚어 놓기 가운데 고릅니다. 기록은 손으로 둔 판과 따로 남습니다
+- **단추를 더 크게, 마음대로**: 기본 크기를 키우고 80 ~ 160% 로 조절합니다. 단추를 하나씩 끌어 옮기고 크기를 바꾸는 배치 화면이 생겼고, 세로 · 가로 · 태블릿마다 따로 저장됩니다. 진하기 · 왼손잡이 · 1.3 배치도 고를 수 있습니다
+- **두 번 눌러야 바뀌던 문제를 고쳤습니다**: 모드 · 상대 · 탭을 바꾸면 한 번에 바뀌고, 빠르게 두 번 눌러도 둘 다 받습니다. '기록 지우기'의 확인 글이 안 보이던 것도 같은 문제였습니다
+- **조작**: 손가락을 떼지 않고 옆 이동 단추로 미끄러뜨릴 수 있고, 시작을 세는 동안 누르고 있던 단추도 이어집니다. 조각이 저절로 굳은 바로 뒤의 '바로 내리기'가 다음 조각을 떨어뜨리지 않습니다. 화면 옆 단추를 눌러도 뒤로 가지 않습니다. 튕기기 감도가 생겼습니다
+- **음악에서 들리던 긴 잡음을 없앴습니다**: '비 오는 창가'의 빗소리가 지지직거리는 소리로 이어졌습니다. 물방울 소리로 새로 만들고, 곡을 바꿀 때 앞 곡이 남지 않게 했습니다. 곡마다 다르던 크기도 맞췄습니다
+- **상점 물건 44 → 164개**: 배경 · 판 테두리 · 내려놓기 자취 · 숫자 · 단추 모양 · 칭호가 새로 생기고, 테마 · 블록 · 음악 14곡 · 효과음이 늘었습니다. 어울리는 물건 묶음 10개는 25% 싸고, 거르기와 차례 바꾸기가 있습니다. '나만의 색' 테마는 색을 직접 고르거나 NOWP1 코드로 나눕니다. 코인과 산 물건은 그대로입니다
+- **앱 안에서 업데이트**: 새 버전을 받아 확인하고 설치 창까지 바로 엽니다
+
+---
+- **Touch assist**: tap the board instead of swiping, and the piece goes into the best fit at that spot. Only spots the piece can really reach are offered, tucks included. Drop on release or on a second tap. Assisted games keep their own records
+- **Bigger buttons, your way**: larger by default and adjustable from 80 to 160%. A new layout screen lets you drag and resize each button, saved separately for portrait, landscape and tablets. Opacity, left-handed and the 1.3 layout are options too
+- **No more double taps**: modes, opponents and tabs change on the first tap, and two quick taps both count. The hidden confirmation on "Clear records" was the same bug
+- **Controls**: slide from one move button to the other without lifting; a button held during the countdown now counts. A hard drop right after a piece locks by itself no longer drops the next piece. Buttons at the screen edge no longer trigger Back. Flick sensitivity is adjustable
+- **The long noise in the music is gone**: the rain in "Rainy window" turned into constant hiss. It now uses water drops, the previous song no longer rings on after a switch, and all songs play at a similar volume
+- **Shop grows from 44 to 164 items**: new backgrounds, board frames, drop trails, number styles, button styles and titles, plus more themes, blocks, sounds and 14 new songs. Ten matching sets are 25% off, and you can filter and sort. "My colors" lets you pick colors or share them with a NOWP1 code. Your coins and items stay
+- **Updates inside the app**: it downloads and checks the new version, then opens the installer
+
 ## 1.3.0 (2026-12-23) — 상점 · 도전과제 · 레벨 · Shop, achievements and levels
 - **상점**: 게임을 하면 모이는 코인으로 블록 모양 · 색 테마 · 배경 음악 · 효과음(여덟 가지씩)과 고스트 · 줄 지우기 효과(여섯 가지씩)를 바꿉니다. 사기 전에 보고 들을 수 있습니다. 코인은 게임에서만 벌고 돈으로 살 수 없으며, 점수와 속도에는 영향이 없습니다
 - **도전과제** 61개와 **레벨**: 코인을 받고, 코인으로 살 수 없는 물건 여섯 가지가 열립니다. 예전 기록도 그대로 쳐 줍니다

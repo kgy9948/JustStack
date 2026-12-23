@@ -55,12 +55,12 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
     private var layKey = 0; private var holdX = 0f; private var holdY = 0f; private var holdW = 64f; private var holdH = 56f; private var nextX = 0f; private var nextY = 0f; private var nextW = 0f; private var nextH = 0f; private var statX = 0f; private var statY = 0f; private var statW = 0f; private var slotX = 0f; private var slotY = 0f; private var skX = 0f; private var skY = 0f; private var skW = 0f; private var skV = false
     /** 사람과의 대전에서는 어시스트 대신 짚어 놓기 */
     val ctl get() = if (Opt.control == 3 && net != null) 2 else Opt.control
-    private var area = Box(0f, 0f, 1f, 1f); private var block = ArrayList<Box>(); private var raw = HashMap<String, Btn>()
+    private var area = Box(0f, 0f, 1f, 1f); private var block = ArrayList<Box>(); private var raw = HashMap<String, Btn>(); private var zoom = 1f
     private fun relayout() { layKey = 0 }
     override fun resized() { relayout(); dropAll(); edit?.drag = null }
     private fun layout() {
         val key = java.util.Objects.hash(g.w, g.h, g.left, g.top, g.right, g.bottom, s.me.slotsOpen, Opt.control, Opt.lefty, Opt.pad, Opt.padOld, Opt.asAsk, palOpen, edit?.n ?: -1, s.me.w, s.foe != null) or 1; if (key == layKey) return; layKey = key
-        btns = ArrayList(); block = ArrayList(); raw = HashMap(); val w = g.w; val h = g.h; val b = h - g.bottom - 8; val t = g.top + 8; val gr = s.cfg.grain; val touch = s.cfg.touch && gr; val play = player == null; val x0 = g.left + 8; val uw = w - g.left - g.right - 16; area = Box(x0, t, uw, b - t)
+        btns = ArrayList(); block = ArrayList(); raw = HashMap(); zoom = 1f; val w = g.w; val h = g.h; val b = h - g.bottom - 8; val t = g.top + 8; val gr = s.cfg.grain; val touch = s.cfg.touch && gr; val play = player == null; val x0 = g.left + 8; val uw = w - g.left - g.right - 16; area = Box(x0, t, uw, b - t)
         btns.add(Btn("pause", g.left + 8, t, 42f, 42f) { if (player != null) back() else pause() }); val pads = play && ctl > 0; val spots = if (pads) edit?.spots ?: Opt.spots(Pads.key(ctl, g)) else emptyMap(); val short = min(w, h)
         fun base(z: Float, side: Float) = Pads.base(ctl, area, side, z, Opt.lefty, Opt.padOld, Opt.asAsk, s.cfg.noHold)
         fun spot(q: Btn, z: Float = 1f): Btn { raw[q.id] = q; val p = spots[q.id] ?: return q; return q.move(x0 + p.x * uw, b - p.y * short * z, p.k) }
@@ -69,7 +69,9 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
             val sk = if (gr && play) 66f else 0f; val tl = if (canUndo) 48f else 0f; val head = statY + 34; val foe = if (s.foe != null) 68f else 0f; val wall = 14f
             // 단추가 아무리 커도 판의 한 칸은 이만큼 남김
             val most = b - 6 - sk - tl - head - (if (h > 800) 14.5f else 12f) * (Spec.VISIBLE + 1.6f); var pad = 0f; var ps = emptyList<Btn>()
-            if (pads) { var z = Opt.pad; ps = base(z, 0f).map { spot(it) }; val need = b - ps.minOf { it.y } + 4; if (need > most) { val c = most / need; z *= c; ps = base(z, 0f).map { spot(it, c) } }; val box = Box(x0, b - max(60f, most), uw, max(60f, most)); ps = ps.map { Pads.fit(it, emptyList(), box) }; pad = b - ps.minOf { it.y } + 4 }
+            if (pads) {
+                // 옮긴 단추가 판을 밀어 올려도 처음 배치 높이의 1.3배(또는 두 줄)까지만: 판이 작아져 버리지 않게
+                val need = b - base(Opt.pad, 0f).minOf { it.y } + 4; zoom = min(1f, most / need); val z = Opt.pad * zoom; ps = base(z, 0f).map { spot(it, zoom) }; val tall = min(max(60f, most), max(need * zoom * 1.3f, 150f * z)); val box = Box(x0, b - tall, uw, tall); ps = ps.map { Pads.fit(it, emptyList(), box) }; pad = b - ps.minOf { it.y } + 4 }
             val low = b - pad - sk - tl - 6; val cell = min((w - g.left - g.right - wall * 2 - foe) / s.me.w, (low - head) / (Spec.VISIBLE + 1.6f)); v.place(g.left + wall + (w - g.left - g.right - wall * 2 - foe) / 2, low, cell); v2?.place(w - g.right - 8 - 30, low, 60f / s.me.w)
             skV = false; skX = g.left + 10; skY = b - pad - tl - 58; skW = (w - g.left - g.right - 20 - (if (touch) 108 else 0) - 16) / 3; if (sk > 0) skills(touch, w - g.right - 10 - 100, skY); ps.forEach { btns.add(bind(it)) }; if (canUndo) tools(g.left + 10, b - pad - 42, w - g.left - g.right - 20, false)
         } else {
@@ -246,7 +248,7 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
         val c = s.cfg; val big: String; val name: String; val t = Store.time(m.tick)
         when (c.mode) {
             Mode.Sprint -> { name = I18n.f("{0}줄 남음", half(max(0, c.goal * 2 - m.halfLines))); big = t }; Mode.Timed -> { name = Store.time(max(0, c.seconds * 240 - m.tick)); big = Store.num(m.score) }; Mode.Four -> { name = T("이어 지우기") + if (c.challenge) "  " + "●".repeat(m.rests) + "○".repeat(3 - m.rests) else "  ${T("최고")} ${m.bestStreak}"; big = "${m.streak}" }
-            Mode.Survive -> { name = T("버틴 시간"); big = t }; Mode.Versus -> { name = "${T("보낸 줄")} ${m.sentTotal} · ${T("받을 줄")} ${m.incoming.sum()}"; big = t }; Mode.Puzzle -> { name = I18n.f("{0}조각", m.queue.size + (if (m.hasPiece) 1 else 0) + m.slots.count { it.full }); big = "${T("퍼즐")} ${Data.puzzles.indices.count { it <= c.index && Data.puzzles[it].set == c.set }}" }; Mode.Lesson -> { name = T(lesson!!.goalText); big = T(lesson!!.title) }; Mode.Practice -> { name = "${T("줄")} ${half(m.halfLines)} · ${T("녹인 칸")} ${m.dissolved}"; big = T("연습장") }
+            Mode.Survive -> { name = T("버틴 시간"); big = t }; Mode.Versus -> { name = I18n.f("보냄 {0} · 받을 줄 {1}", m.sentTotal, m.incoming.sum()); big = t }; Mode.Puzzle -> { name = I18n.f("{0}조각", m.queue.size + (if (m.hasPiece) 1 else 0) + m.slots.count { it.full }); big = "${T("퍼즐")} ${Data.puzzles.indices.count { it <= c.index && Data.puzzles[it].set == c.set }}" }; Mode.Lesson -> { name = T(lesson!!.goalText); big = T(lesson!!.title) }; Mode.Practice -> { name = "${T("줄")} ${half(m.halfLines)} · ${T("녹인 칸")} ${m.dissolved}"; big = T("연습장") }
             else -> { name = "${I18n.f("{0}단계", m.level)} · ${I18n.f("{0}줄", half(m.halfLines))} · ${t.substringBefore('.')}"; big = Store.num(m.score) }
         }
         if (g.wideScreen) { g.fit(Menu.title(c), statX, statY + 10, 13f, statW, k.sub, Al.L, 600); Deco.num(g, k, big, statX, statY + 34, 26f, statW, k.text, Al.L); g.fit(name, statX, statY + 58, 12.5f, statW, k.sub, Al.L, 600); rift(m, statX, statY + 78, statW) }
@@ -322,9 +324,9 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
     inner class Edit(private val leave: () -> Unit) {
         var spots = HashMap(Opt.spots(Pads.key(ctl, g))); var drag: String? = null; private var pick: String? = null; var n = 0; private var dx = 0f; private var dy = 0f; private var pinch = 0f; private var k0 = 1f; private var shape = Pads.shape(g); private var px = -1f; private var py = -1f; private var pw = 0f; private var ph = 0f; private var hold = false; private var mine = false; private var key = Pads.key(ctl, g)
         private fun now(id: String) = btns.firstOrNull { it.id == id }
-        private fun set(id: String, cx: Float, cy: Float, k: Float) { spots[id] = Pads.Spot(((cx - area.x) / area.w).coerceIn(0f, 1f), ((area.y + area.h - cy) / min(g.w, g.h)).coerceIn(0f, 2f), k.coerceIn(Pads.MIN, Pads.MAX)); n++ }
+        private fun set(id: String, cx: Float, cy: Float, k: Float) { spots[id] = Pads.Spot(((cx - area.x) / area.w).coerceIn(0f, 1f), ((area.y + area.h - cy) / min(g.w, g.h) / zoom).coerceIn(0f, 2f), k.coerceIn(Pads.MIN, Pads.MAX)); n++ }
         /** 하나를 옮기면 나머지도 지금 자리에 못 박음 (밀려나지 않게) */
-        private fun pin() { for (b in btns) if (b.pad && b.id !in spots) spots[b.id] = Pads.Spot((b.cx - area.x) / area.w, (area.y + area.h - b.cy) / min(g.w, g.h), (b.w / (raw[b.id]?.w ?: b.w)).coerceIn(Pads.MIN, Pads.MAX)) }
+        private fun pin() { for (b in btns) if (b.pad && b.id !in spots) spots[b.id] = Pads.Spot((b.cx - area.x) / area.w, (area.y + area.h - b.cy) / min(g.w, g.h) / zoom, (b.w / (raw[b.id]?.w ?: b.w)).coerceIn(Pads.MIN, Pads.MAX)) }
         fun touch(e: MotionEvent): Boolean {
             val x = e.x / g.s; val y = e.y / g.s
             when (e.actionMasked) {
@@ -337,7 +339,7 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
             return mine
         }
         /** 손을 떼면: 다른 단추 · 판과 겹치지 않는 가장 가까운 자리로 */
-        private fun settle() { val id = pick ?: return; layout(); val b = now(id) ?: return; val o = btns.filter { it.pad && it.id != id }.map { Box(it.x - 2, it.y - 2, it.w + 4, it.h + 4) }; val lim = if (g.wideScreen) area else Box(area.x, v.y + 12 + (if (s.cfg.grain) 66 else 0), area.w, area.y + area.h - v.y - 12 - (if (s.cfg.grain) 66 else 0)); val q = Pads.fit(b, o + block, lim); val r = raw[id]; if (abs(q.cx - b.cx) + abs(q.cy - b.cy) + abs(q.w - b.w) > .5f && r != null) set(id, q.cx, q.cy, q.w / r.w); save() }
+        private fun settle() { val id = pick ?: return; layout(); val b = now(id) ?: return; val o = btns.filter { it.pad && it.id != id }.map { Box(it.x - 2, it.y - 2, it.w + 4, it.h + 4) }; val lim = if (g.wideScreen) area else Box(area.x, v.y + 12 + (if (s.cfg.grain) 66 else 0), area.w, area.y + area.h - v.y - 12 - (if (s.cfg.grain) 66 else 0)); val q = Pads.fit(b, o + block, lim); val r = raw[id]; if (r != null) set(id, q.cx, q.cy, q.w / r.w); save() }
         private fun save() = Opt.saveSpots(key, spots)
         fun done() { save(); leave() }
         fun draw() {

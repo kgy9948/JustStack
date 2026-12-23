@@ -104,7 +104,7 @@
 1분	1 min
 2분	2 min
 5분	5 min
-상대 실력	Opponent
+상대 실력	Bot level
 방식	Style
 도전	Challenge
 연습	Practice
@@ -425,7 +425,7 @@ StackNow 가 아니거나 판이 다릅니다	That isn't StackNow, or the versio
 코인은 게임을 하고 도전과제를 달성하면 모입니다	Earn coins by playing and completing achievements
 사용 중	In use
 가지고 있음	Owned
-도전과제 보상	Achievement reward
+도전과제 보상	Achievement
 설정에서 소리 크기가 0%라 들리지 않습니다	You won't hear this: the volume is 0% in Settings
 들어 보기	Listen
 그만 듣기	Stop
@@ -456,7 +456,7 @@ StackNow 가 아니거나 판이 다릅니다	That isn't StackNow, or the versio
 칸마다 면을 깎아 빛이 갈라지는 블록	Every cell cut into facets that catch the light
 금테	Gold rim
 금빛 테두리를 두른 블록	Blocks edged in gold
-StackNow 의 처음 색	StackNow's original colors
+처음 그대로의 차분한 색	The calm original colors
 깊은 바다	Deep sea
 푸른 물빛과 잔물결 배경	Blue water with a rippling background
 숲속	Forest
@@ -662,3 +662,259 @@ StackNow 의 처음 색	StackNow's original colors
 보상 {0}개를 받았습니다	{0} rewards received
 {0} 코인을 쓸까요?	Spend {0} coins?
 사기	Buy
+줄무늬 사탕	Striped candy
+비스듬한 줄이 이어지는 달콤한 블록	Sweet blocks with slanted stripes
+얼음	Ice
+위쪽이 하얗게 얼고 금이 간 블록	Frosted on top, with a hairline crack
+바느질	Stitched
+천 조각을 실로 꿰맨 블록	Patches of cloth sewn with thread
+등불	Lantern
+가운데부터 은은하게 밝아지는 블록	Glows softly from the middle
+종이접기	Origami
+반으로 접어 밝고 어두운 면이 생긴 블록	Folded in half into a light and a dark side
+밤하늘	Night sky
+짙은 밤에 별이 박힌 블록	Stars set in a deep night
+겹테	Double rim
+안쪽에 테를 한 줄 더 두른 블록	One more rim drawn inside
+또렷한 세 색	Three clear colors
+색을 구별하기 어려운 눈에도 잘 갈리는 색과 진한 무늬	Colors that stay apart for color-blind eyes, with bold patterns
+은테	Silver rim
+은빛 테두리를 두른 블록	Blocks edged in silver
+눈 오는 날	Snowy day
+차고 맑은 파랑과 하얀 눈	Cold clear blue and white snow
+찻집 창가	Café window
+볶은 원두와 우유의 갈색	Browns of roasted beans and milk
+박하	Peppermint
+시원한 초록이 도는 민트	Mint with a cool touch of green
+화롯불	Brazier
+재 속에 남은 붉은 불씨	Red embers left in the ash
+라벤더 밭	Lavender field
+저녁 바람에 흔들리는 연보라	Pale purple swaying in the evening wind
+복숭아	Peach
+달콤한 살구빛	Sweet apricot
+비 갠 하늘	After the rain
+먹구름 사이의 푸른 틈	A strip of blue between dark clouds
+올리브	Olive
+빛바랜 풀빛과 노란 열매	Faded grass and yellow fruit
+또렷한 흑백	Sharp black and white
+글자와 단추가 가장 또렷한 색	The clearest text and buttons
+산딸기	Raspberry
+짙은 자주와 라즈베리	Deep plum and raspberry
+한밤	Midnight
+거의 검은 남색	Navy that is almost black
+나만의 색	My colors
+색을 직접 고르거나 NOWP1 코드로 나누는 테마	Pick your own colors or share them with a NOWP1 code
+테마 그대로	From the theme
+테마에 들어 있는 바탕 무늬	The pattern that comes with the theme
+별밤	Starry night
+작은 별이 천천히 반짝임	Small stars twinkle slowly
+함박눈	Big snowflakes
+눈이 소리 없이 내림	Snow falls without a sound
+낙엽	Falling leaves
+잎이 흔들리며 떨어짐	Leaves sway on their way down
+반딧불	Fireflies
+작은 불빛이 켜졌다 꺼짐	Small lights go on and off
+둥근 방울이 떠오름	Round bubbles float up
+등고선	Contour lines
+지도의 높낮이 선이 천천히 흐름	Map height lines drift slowly
+벌집	Honeycomb
+여섯모 무늬에 하나씩 불이 들어옴	Hexagons light up one at a time
+유성	Meteor
+이따금 별똥별이 지나감	A shooting star passes now and then
+조각보	Patchwork
+옅은 천 조각을 이어 붙인 무늬	Pale pieces of cloth joined together
+오로라	Aurora
+빛의 띠가 위쪽에서 일렁임	Bands of light ripple near the top
+풍등	Sky lanterns
+등불이 하나둘 떠오름	Lanterns rise one by one
+기본 테	Basic frame
+가는 한 줄 테두리	One thin line
+겹줄	Double line
+가는 줄 두 개	Two thin lines
+네 귀퉁이를 두껍게 잡아 줌	Holds the four corners with thick brackets
+나무틀	Wooden frame
+못을 박은 나무 널빤지	Nailed wooden planks
+네온 관	Neon tube
+은은하게 숨 쉬는 빛 줄	A line of light that breathes softly
+벽돌담	Brick wall
+벽돌을 쌓아 올린 담	A wall of stacked bricks
+밧줄	Rope
+굵게 꼰 밧줄	Thickly twisted rope
+구멍 띠	Film strip
+네모 구멍이 늘어선 띠	A strip with square holes
+대나무	Bamboo
+마디가 있는 푸른 대나무	Green bamboo with its joints
+금테 액자	Gilded frame
+금빛 겹테와 둥근 장식	A gold double rim with round ornaments
+작은 찻집	Little tea house
+손가락 건반이 세 박자로 도는 가락	Thumb piano turning in three-four time
+먼바다	Distant sea
+느린 현과 피리가 멀리서 밀려오는 소리	Slow strings and a flute rolling in from far away
+밤 기차	Night train
+덜컹이는 박자 위를 걷는 베이스	A walking bass over a rattling beat
+장날	Market day
+마림바와 뜯는 줄이 떠들썩한 가락	A lively tune of marimba and plucked strings
+첫눈	First snow
+종소리가 눈송이처럼 내려앉는 가락	Bells settling like snowflakes
+시계 가게	Clock shop
+똑딱이는 마림바가 촘촘히 맞물리는 가락	Ticking marimbas that lock together
+새벽 숲	Forest at dawn
+피리와 이슬 떨어지는 소리	A flute and falling dew
+톱니 공장	Gear factory
+딱딱 맞아떨어지는 전자음과 북	Electronic notes and drums that click into place
+종이 병정	Paper soldiers
+작은북에 맞춰 걷는 피리	A flute marching to a small drum
+골목 재즈	Back-Alley jazz
+엇박으로 걷는 베이스와 종 건반	A swinging walking bass and a bell piano
+별 사이	Between stars
+메아리가 길게 남는 고요한 신스	Quiet synths with long echoes
+불꽃놀이	Fireworks
+빠르고 신나는 축제의 밤	A fast and happy festival night
+자장가	Lullaby
+아주 느리고 조용한 손가락 건반	A very slow, quiet thumb piano
+비밀의 방	Secret room
+깊은 줄과 종이 어우러진 신비한 가락	A mysterious tune of deep strings and bells
+마림바	Marimba
+둥글고 또렷한 나무 건반 소리	Round, clear wooden bars
+손가락 건반	Thumb piano
+엄지로 튕기는 작은 쇠 건반 소리	Small metal keys plucked with the thumb
+피리	Flute
+짧게 부는 맑은 피리 소리	Short, clear puffs of a flute
+풍금	Reed organ
+발로 밟는 오래된 풍금 소리	An old organ pumped by foot
+낮은 줄	Low string
+아래에서 둥 울리는 베이스 소리	A bass that hums from below
+신스	Synth
+밝고 톡 쏘는 전자음	Bright, snappy electronic notes
+손톱 톡톡	Fingernails
+책상을 손톱으로 두드리는 소리	Nails tapping on a desk
+은방울	Silver bells
+아주 높고 가는 방울 소리	Very high, thin bells
+점선	Dashes
+끊어진 선으로 두른 자리	The spot ringed with a broken line
+빗금	Hatching
+비스듬한 선으로 채운 자리	The spot filled with slanted lines
+번지는 빛	Soft glow
+테두리에서 안쪽으로 빛이 번짐	Light spreads inward from the edge
+고리	Rings
+칸마다 동그란 고리 하나씩	One round ring in each cell
+꽉 찬 색	Solid color
+테두리 없이 색으로 꽉 채움	Filled with color, no outline
+더하기 표시	Plus signs
+칸마다 작은 더하기 표시	A small plus in each cell
+세 결 윤곽	Three-Grain outline
+네 변이 서로 다른 색인 윤곽	An outline with a different color on each side
+파문	Ripple
+동그란 물결이 퍼져 나감	Round waves spread outward
+작은 번개가 튀어 오름	Small bolts jump up
+나뭇잎	Tree leaves
+나뭇잎이 빙그르르 떨어짐	Leaves spin as they fall
+눈송이	Snow crystals
+여섯 갈래 눈송이가 천천히 내려앉음	Six-armed flakes settle slowly
+음표	Music notes
+음표가 되어 떠오름	Cells float up as notes
+네모 점	Square dots
+네모난 점이 후두두 떨어짐	Square dots patter down
+연기	Smoke
+옅은 연기가 되어 흩어짐	Cells drift apart as thin smoke
+은가루	Silver dust
+은빛 별가루가 쏟아짐	Silver stardust pours down
+자취를 남기지 않음	Leaves no trail
+바람줄	Wind lines
+떨어진 길을 따라 가는 줄이 남음	Thin lines stay along the path
+잔상	Afterimage
+지나온 자리에 옅은 칸이 남음	Faint cells stay where it passed
+반짝임	Sparkle
+떨어진 길에서 작은 별이 반짝임	Small stars sparkle along the path
+바닥 물결	Floor ripple
+닿은 자리에서 물결이 옆으로 퍼짐	Waves spread sideways where it lands
+먼지	Dust
+바닥에서 먼지가 풀썩 일어남	Dust puffs up from the floor
+먹 자국	Ink stroke
+붓으로 내리그은 듯한 자국	Like a stroke of a brush
+꽃잎 길	Petal path
+꽃잎이 흔들리며 따라옴	Petals sway along behind it
+금빛 꼬리	Golden tail
+금빛 줄기와 별가루	A golden streak with stardust
+기본 숫자	Basic numbers
+굵고 또렷한 처음 글자	The first font, bold and clear
+전자시계	Digital clock
+일곱 토막으로 켜지는 숫자	Numbers lit in seven segments
+점 글자	Dot matrix
+네모 점을 찍어 만든 숫자	Numbers made of square dots
+속 빈 글자	Hollow
+테두리만 남긴 숫자	Numbers with only an outline
+그림자	Shadow
+뒤에 색 그림자가 비치는 숫자	Numbers with a colored shadow behind
+실선	Thread
+실 한 가닥으로 이은 숫자	Numbers drawn with one thread
+금박	Gold leaf
+금빛을 입힌 숫자	Numbers coated in gold
+기본 단추	Basic buttons
+모서리가 둥근 처음 단추	The first buttons, with rounded corners
+테 없는 단추	Borderless buttons
+테두리 없이 면만 있는 단추	Plain faces without a border
+속이 비어 판이 덜 가려지는 단추	Hollow buttons that cover less of the screen
+옅게 비치는 유리 단추	Faintly see-through glass buttons
+어두운 바탕에 빛나는 테두리	Glowing edges on a dark base
+나무	Wood
+나뭇결이 보이는 두툼한 단추	Thick buttons with visible wood grain
+도트	Pixel
+귀퉁이가 각진 도트 단추	Pixel buttons with stepped corners
+둥근 알약	Pill
+양 끝이 동그란 단추	Buttons with fully round ends
+금빛 겹테를 두른 단추	Buttons with a gold double rim
+새내기	Newcomer
+이제 막 쌓기 시작한 사람	Someone who has just started stacking
+차곡이	Neat stacker
+한 칸도 허투루 두지 않는 사람	Someone who wastes no cell
+물결지기	Wave keeper
+물결을 잇는 사람	Someone who joins waves
+나뭇결지기	Wood keeper
+나뭇결을 잇는 사람	Someone who joins wood grain
+돌결지기	Stone keeper
+돌결을 잇는 사람	Someone who joins stone
+느긋한 손	Easy hands
+서두르지 않는 사람	Someone who never hurries
+재빠른 손	Quick hands
+생각보다 손이 빠른 사람	Someone faster than they think
+정리 대장	Tidy captain
+빈칸을 못 참는 사람	Someone who cannot stand a gap
+밤샘 쌓기꾼	Night owl
+한 판만 더 하다 밤을 새운 사람	Someone who stayed up for one more game
+퍼즐을 모두 푼 사람	Someone who solved every puzzle
+사람을 열 번 이긴 사람	Someone who beat people ten times
+열 시간의 손	Ten-Hour hands
+열 시간을 함께한 사람	Someone who has played for ten hours
+레벨 30에 오른 사람	Someone who reached level 30
+천 판의 주인	Master of a thousand
+천 판을 채운 사람	Someone who has finished a thousand games
+진열장 주인	Owner of the shelf
+상점 물건을 스무 개 산 사람	Someone who bought twenty shop items
+바다 여행	Sea voyage
+깊은 바다빛과 물방울, 멀리서 들리는 피리	Deep sea blues, water drops and a distant flute
+첫눈 오는 날	Day of first snow
+얼음 블록 위로 눈과 종소리가 내림	Snow and bells over blocks of ice
+모든 테두리가 빛나는 밤거리	A night street where every edge glows
+동네 오락실	Corner arcade
+도트 블록과 점 글자, 8비트 소리	Pixel blocks, dotted numbers and 8-bit sounds
+가을 숲길	Autumn path
+노을빛과 낙엽, 나무틀	Sunset light, falling leaves and a wooden frame
+꽃놀이	Blossom picnic
+벚꽃잎이 판까지 따라 들어옴	Petals follow the pieces onto the board
+색을 덜고 선과 먹만 남긴 모습	Fewer colors, just lines and ink
+공방의 오후	Workshop afternoon
+바느질한 블록과 조각보, 느긋한 박자	Stitched blocks, patchwork and an easy beat
+별 사이로	Among the stars
+밤하늘 블록과 유성, 긴 메아리	Night-sky blocks, meteors and long echoes
+또렷하게	Crystal clear
+색을 구별하기 어려운 눈에도 잘 보이는 모음	A set that reads well for color-blind eyes
+큰손	Big spender
+상점에서 물건 32개 사기	Buy 32 items in the shop
+골목 상점 주인	Shop owner
+상점에서 물건 60개 사기	Buy 60 items in the shop
+상점에서 물건 100개 사기	Buy 100 items in the shop
+코인으로 살 수 없는 물건 6개 열기	Unlock 6 items that coins cannot buy
+빛나는 수집	Shining collection
+코인으로 살 수 없는 물건 14개 열기	Unlock 14 items that coins cannot buy
+귀퉁이	Corners

@@ -96,7 +96,7 @@ class Synth(val rate: Int) {
             var k = v.size - 1; while (k >= 0) { val x = v[k]; if (x.t >= x.len) { v[k] = v[v.size - 1]; v.removeAt(v.size - 1) } else if (x.mus) voice(x, ml, mr2, n) else voice(x, sl, sr, n); k-- }
             echo(n, if (now != null) b.echo else 0.0, 60 / b.bpm / 4 * 3)
             // 크기를 바꿔도 '지직' 하지 않게 조금씩 따라감
-            val s1 = (sfx * sfx).toDouble(); val m1 = music * music * (now?.gain ?: b.gain); for (i in 0 until n) { sg += (s1 - sg) * .004; mg += (m1 - mg) * .004; o[(done + i) * 2] = soft(sl[i] * sg + ml[i] * mg); o[(done + i) * 2 + 1] = soft(sr[i] * sg + mr2[i] * mg) }
+            val s1 = (sfx * sfx).toDouble(); val m1 = music * music * (now?.gain ?: b.gain); for (i in 0 until n) { sg += (s1 - sg) * .004; mg += (m1 - mg) * .004; val a = soft(sl[i] * sg + ml[i] * mg); val c = soft(sr[i] * sg + mr2[i] * mg); dl = a - ax + dl * ck; dr = c - cx + dr * ck; ax = a; cx = c; o[(done + i) * 2] = dl.toFloat(); o[(done + i) * 2 + 1] = dr.toFloat() }
             done += n
         }
     }
@@ -106,8 +106,10 @@ class Synth(val rate: Int) {
         for (i in 0 until n) { eg += ((if (flush) 0.0 else amount) - eg) * .0012; var h = ep - d; if (h < 0) h += size; val a = ey[h]; val b = ex[h]; ex[ep] = ml[i] * .8 + a * .42; ey[ep] = mr2[i] * .8 + b * .42; ml[i] += a * eg; mr2[i] += b * eg; if (++ep == size) ep = 0 }
         if (flush && eg < 1e-3) { ex.fill(0.0); ey.fill(0.0); flush = false }
     }
-    private fun soft(x: Double): Float { val y = x * 1.15; return (if (abs(y) < .3) y * (1 - y * y / 3) else tanh(y)).toFloat() }
+    // 낮은 북 · 베이스를 부드럽게 누를 때 한쪽으로 치우치는 것을 되돌림 (8 Hz 아래만 뺌)
+    private var dl = 0.0; private var dr = 0.0; private var ax = 0.0; private var cx = 0.0; private val ck = 1 - 2 * PI * 8 / rate
+    private fun soft(x: Double): Double { val y = x * 1.15; return if (abs(y) < .3) y * (1 - y * y / 3) else tanh(y) }
     /** 다시 켤 때: 끊긴 소리를 이어 내지 않게 모두 비움 */
-    fun reset() { v.clear(); now = null; ex = DoubleArray(0); ey = ex; eg = 0.0 }
+    fun reset() { v.clear(); now = null; ex = DoubleArray(0); ey = ex; eg = 0.0; dl = 0.0; dr = 0.0; ax = 0.0; cx = 0.0 }
     companion object { const val BLOCK = 64; const val MAX = 44; const val FADE = .09; private const val TAU1 = 1 / (2 * PI); private val SIN = DoubleArray(4098) { sin(it * 2 * PI / 4096) } }
 }

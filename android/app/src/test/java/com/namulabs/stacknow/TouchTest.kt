@@ -14,6 +14,7 @@ import org.robolectric.annotation.Config as Cfg
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.Duration
+import kotlin.math.min
 
 /** 실제 액티비티에 실제 터치 이벤트를 넣어 조작을 확인하고, SN_SHOTS 폴더를 주면 화면 그림도 남김 */
 @RunWith(RobolectricTestRunner::class)
@@ -130,6 +131,65 @@ class TouchTest {
         for (t in listOf("", "{ 깨짐", "[]", "null", """{"shop":5,"owned":[1],"ach":"x","total":null,"best":{"Endless|w12":3}}""", """{"shop":{"coins":"abc","level":"z","xp":-5}}""")) { load(t); assertEquals(t, 300, Store.coins); assertEquals(t, 1, Store.paidLevel); app.applyOptions(); app.go(AchScreen(app)); run(50); app.go(ShopScreen(app)); run(50) }
         load("""{"shop":{"coins":-50},"owned":{"block.nope":true}}"""); assertEquals(0, Store.coins); assertEquals(0.0, Store.stat("owned"), 0.0); Opt.sp.edit().putString("use.block", "block.nope").commit(); app.applyOptions(); assertEquals("block.grain", Shop.use("block").id)
         load("""{"total":{"plays":60,"lines":1200,"melted":300,"ticks":2000000,"pieces":4000}}"""); assertTrue(Store.achDone("line2") && Store.achDone("play2") && !Store.achDone("play3")); assertEquals("PC 판과 같은 레벨", 14, Store.paidLevel); assertEquals("PC 판과 같은 코인", 1830, Store.coins); assertEquals(60.0, Store.total("plays"), 0.0); Toast.clear()
+    }
+    private fun <T> get(p: PlayScreen, n: String): T { @Suppress("UNCHECKED_CAST") return PlayScreen::class.java.getDeclaredField(n).apply { isAccessible = true }.get(p) as T }
+    private fun pad(p: PlayScreen, id: String) = get<List<Btn>>(p, "btns").first { it.id == id }
+    /** 터치 어시스트를 손가락으로: 처음 설명 → 톡 치면 그 자리에 → 판 밖에서 떼면 취소 → 한 번 더 짚어 놓기 → 돌리기 · 다른 자리 · 놓기 · 홀드 단추 */
+    @Test fun assistByTouch() {
+        open { Opt.control = 3; Opt.asSeen = false; Opt.asAsk = false }; val p = PlayScreen(app, Opt.mode(Mode.Endless)) { HomeScreen(app) }; app.go(p); run(900); shot("assist-intro"); assertEquals("설명을 보는 동안 시작하지 않음", PlayScreen.St.Count, p.st); assertEquals(0, p.s.me.tick); press("asok"); assertTrue(Opt.asSeen); run(1700); assertEquals(PlayScreen.St.Run, p.st)
+        val v = get<BoardView>(p, "v"); val g = p.s.me
+        fun cx(i: Int) = v.x + (i + .5f) * v.cell
+        fun cy(i: Int) = v.y - (i + .5f) * v.cell
+        fun place(n: Int) { var k = 0; while (g.pieces < n && k++ < 90) run(16); assertEquals(n, g.pieces); run(250) }; shot("assist-play")
+        for ((n, c) in listOf(0, 11, 6, 3, 9).withIndex()) { tap(cx(c), cy(1)); place(n + 1); assertTrue("$c 열에 놓임", (0 until 4).any { g.g[g.w * it + c] != 0 }) }
+        assertTrue(p.s.cfg.assist); ev(0, cx(4), cy(2)); run(60); assertNotNull(p.sel); shot("assist-hold"); ev(2, 4f, app.g.h - 6); run(40); assertNull("판 밖", p.sel); ev(1, 4f, app.g.h - 6); run(700); assertEquals("취소", 5, g.pieces)
+        // 아주 빠르게 이어 두 번: 앞 조각이 굳은 뒤 둘째도 놓임
+        tap(cx(2), cy(3)); tap(cx(8), cy(3)); place(7)
+        Opt.asAsk = true; app.applyOptions(); run(50); tap(cx(5), cy(3)); run(300); assertEquals("한 번 짚으면 미리 보기만", 7, g.pieces); val s1 = p.sel!!; shot("assist-ask"); val (ax, ay) = pad(p, "alt").let { it.cx to it.cy }; tap(ax, ay); run(60); assertNotNull(p.sel); assertFalse("다른 자리", s1.same(p.sel)); val r = pad(p, "rot"); tap(r.cx, r.cy); run(60); assertNotNull(p.sel); val ok = pad(p, "ok"); tap(ok.cx, ok.cy); place(8)
+        tap(cx(1), cy(2)); run(60); val q = p.sel!!.cells[0]; tap(cx(q % g.w), cy(q / g.w)); place(9); val cur = g.cur; val h = pad(p, "hold2"); tap(h.cx, h.cy); run(60); assertEquals("홀드", cur, g.slots[0].p); run(200)
+        p.s.giveUp(); run(1500); assertTrue(p.s.cfg.key().endsWith("-assist")); shot("assist-end"); val f = Store.recent()[0]; assertTrue(Player(f.second).matches())
+        Opt.asAsk = false; app.applyOptions(); val z = play(Mode.Survive); val zv = get<BoardView>(z, "v"); tap(zv.x + zv.cell * 2.5f, zv.y - zv.cell); run(500); assertEquals(1, z.s.me.pieces); z.s.giveUp(); run(1300); assertTrue("기록 따로 ${Store.keys}", Store.keys.single().endsWith("-assist"))
+        // 사람 손으로만 둔 판은 어시스트 기록이 아님
+        Opt.control = 1; app.applyOptions(); val m = play(); val b = pad(m, "hard"); tap(b.cx, b.cy); run(100); assertFalse(m.s.cfg.assist)
+    }
+    /** 배치 바꾸기를 손가락으로: 끌기 · 판 위에 놓으면 밀려남 · 크기 · 저장 · 게임에 그대로 · 처음 배치로 */
+    @Test fun editorByTouch() {
+        for ((w, h) in listOf(1080 to 2340, 2340 to 1080, 1600 to 2560, 2208 to 1840)) for (c in 1..3) {
+            open(w, h) { Opt.control = c; Opt.sp.edit().remove(Pads.key(c, app.g)).commit(); Opt.pad = 1f; Opt.lefty = false }; val at = "${w}x$h 조작$c"; app.go(SettingsScreen(app)); run(60); app.go(PlayScreen.editor(app) { SettingsScreen(app) }); run(120); val p = app.cur as PlayScreen; shot("edit-$w-$c"); val id = if (c == 1) "hard" else "hold2"; val v = get<BoardView>(p, "v")
+            fun free() { val bs = get<List<Btn>>(p, "btns").filter { it.pad }; for (q in bs) { assertFalse("$at 판을 가림 ${q.id}", q.x < v.x + v.bw - 1 && v.x < q.x + q.w - 1 && q.y < v.y - 1 && v.y - v.bh < q.y + q.h - 1); assertTrue("$at 화면 안 ${q.id}", q.x >= app.g.left && q.x + q.w <= app.g.w - app.g.right + 1 && q.y >= app.g.top && q.y + q.h <= app.g.h - app.g.bottom + 1) } }
+            val b0 = pad(p, id); drag(b0.cx, b0.cy, v.x + v.bw / 2, v.y - v.bh / 2, 200); run(60); free(); val b1 = pad(p, id); drag(b1.cx, b1.cy, b1.cx + (if (b1.cx > app.g.w / 2) -14 else 14), b1.cy + 6, 120); run(60); free()
+            val k0 = Pads.read(Opt.sp.getString(Pads.key(c, app.g), "")!!); assertTrue("$at 저장됨 ${k0.keys}", id in k0); val (sx, sy) = btn("pone"); val b2 = pad(p, id); drag(sx - 60, sy, sx - 90, sy, 160); run(60); assertTrue("$at 작아짐", pad(p, id).w < b2.w - 1); free(); shot("edited-$w-$c"); val want = pad(p, id); press("pdone"); assertTrue(app.cur is SettingsScreen)
+            Opt.asSeen = true; val q = play(); val got = pad(q, id); assertEquals("$at 게임에 그대로 x", want.cx, got.cx, 6f); assertEquals("$at 게임에 그대로 너비", want.w, got.w, 3f)
+            app.go(PlayScreen.editor(app) { SettingsScreen(app) }); run(100); press("preset"); run(60); assertEquals("", Opt.sp.getString(Pads.key(c, app.g), "")); press("pflip"); assertTrue(Opt.lefty); app.cur.back(); run(50); assertTrue(app.cur is SettingsScreen)
+        }
+    }
+    /** 단추 크기 0.8 ~ 1.6 · 예전 배치 · 어시스트까지 모든 화면 모양에서 겹치지 않음 */
+    @Test fun bigButtonsFit() {
+        val bad = LinkedHashSet<String>()
+        for ((w, h) in listOf(1080 to 1920, 1080 to 2340, 1440 to 3200, 1080 to 2640, 1600 to 2560, 2340 to 1080, 1920 to 1080, 2560 to 1600, 2208 to 1840, 1840 to 2208)) { open(w, h); Opt.asSeen = true; for (z in listOf(.8f, 1.25f, 1.6f)) for (c in 1..3) for (old in listOf(false, true)) for (m in listOf(Mode.Endless, Mode.Versus, Mode.Practice, Mode.Four)) {
+            if (old && c != 1) continue; Opt.pad = z; Opt.control = c; Opt.padOld = old; Opt.asAsk = m == Mode.Versus; Opt.lefty = m == Mode.Four; val p = PlayScreen(app, Opt.mode(m)) { HomeScreen(app) }; app.go(p); p.s.me.slotsOpen = 3; app.paint(cv, .016f); val f = get<BoardView>(p, "v"); val bs = get<List<Btn>>(p, "btns"); val at = "${w}x$h 조작$c 크기$z 예전$old $m"; if ((if (h > w) 11.5f else 10f) > f.cell) bad.add("$at 칸이 작음 ${f.cell}")
+            for (q in bs) { if (q.pad && min(q.w, q.h) < 34f) bad.add("$at 단추가 작음 ${q.id} ${q.w}x${q.h}"); if (q.x < app.g.left - 1 || q.x + q.w > app.g.w - app.g.right + 1 || q.y < app.g.top - 1 || q.y + q.h > app.g.h - app.g.bottom + 1) bad.add("$at 화면 밖 ${q.id}"); if (q.x < f.x + f.bw - 1 && f.x < q.x + q.w - 1 && q.y < f.y - 1 && f.y - f.bh < q.y + q.h - 1) bad.add("$at 판과 겹침 ${q.id}"); for (o in bs) if (o !== q && q.x < o.x + o.w - 1 && o.x < q.x + q.w - 1 && q.y < o.y + o.h - 1 && o.y < q.y + q.h - 1) bad.add("$at 겹침 ${q.id} ${o.id}") }
+        } }
+        assertEquals("", bad.joinToString("\n"))
+    }
+    /** 나만의 색: 코드 복사 · 붙여넣기 · 엉뚱한 글 */
+    @Test fun paletteCode() {
+        open(); val i = Catalog.get("theme.mine")!!; Store::class.java.getDeclaredMethod("setCoins", Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(Store, 99999); assertTrue(Store.buy(i)); Shop.equip(app, i); app.go(ShopScreen(app, 1)); run(200); shot("shop-mine"); val cb = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        press("pcopy"); val code = cb.primaryClip!!.getItemAt(0).text.toString(); assertTrue(code, code.startsWith("NOWP1.")); val was = app.skin.bg; val q = Palette.make(20f, 1f, true); cb.setPrimaryClip(android.content.ClipData.newPlainText("t", Palette.write(q))); run(3200); press("ppaste"); assertNotEquals(was, app.skin.bg); shot("shop-mine2"); val now = app.skin.bg
+        cb.setPrimaryClip(android.content.ClipData.newPlainText("t", "안녕")); run(3200); press("ppaste"); assertEquals(now, app.skin.bg); cb.setPrimaryClip(android.content.ClipData.newPlainText("t", code)); run(3200); press("ppaste"); assertEquals("되돌아옴", was, app.skin.bg)
+    }
+    /** 모든 화면을 두 언어 · 두 테마 · 세 모양으로 그려 보고, 자리가 좁아 너무 작아진 글을 찾음 */
+    @Test fun everyScreen() {
+        val bad = java.util.TreeMap<String, Float>()
+        for ((nm, w, h) in listOf(Triple("phone", 1080, 2340), Triple("wide", 2340, 1080), Triple("tab", 1600, 2560))) for ((lang, th) in listOf("ko" to "light", "en" to "dark")) {
+            open(w, h, lang, th) { Opt.asSeen = true; Opt.sfx = 0 }; val n = "$nm-$lang-$th"; Toast.clear(); app.g.tiny = HashMap(); fun at(id: String, s: Screen, ms: Int = 250) { app.go(s); run(ms); shot("$n-$id"); for ((t, z) in app.g.tiny!!) if (z < 9f) bad.merge("$nm-$lang $id | $t", z) { a, b -> min(a, b) }; app.g.tiny!!.clear() }
+            at("home", HomeScreen(app)); at("mode", ModeScreen(app, Mode.Versus)); at("four", ModeScreen(app, Mode.Four)); at("puzzles", PuzzleScreen(app)); at("lessons", LessonScreen(app)); at("ach", AchScreen(app)); at("update", UpdateScreen(app) { HomeScreen(app) })
+            for (t in 0..2) { at("help$t", HelpScreen(app).also { HelpScreen::class.java.getDeclaredField("tab").apply { isAccessible = true }.set(it, t) }); at("rec$t", RecordScreen(app).also { RecordScreen::class.java.getDeclaredField("tab").apply { isAccessible = true }.set(it, t) }); at("first$t", FirstRun(app).also { FirstRun::class.java.getDeclaredField("step").apply { isAccessible = true }.set(it, t) }) }
+            for (c in 0..3) { Opt.control = c; at("set$c", SettingsScreen(app)); if ("part1" in app.ui.seen) for (q in 1..3) { if (c == 0) { press("part$q"); shot("$n-part$q") } } else for (q in 1..3) { drag(200f, app.g.h * .8f, 200f, app.g.h * .2f, 500); run(500); if (c == 0) shot("$n-part$q") }; val p = PlayScreen(app, Opt.mode(if (c == 2) Mode.Versus else Mode.Endless)) { HomeScreen(app) }; p.auto = Bot(4, 1).apply { pace = 60 }; at("play$c", p, 6000); p.pause(); run(200); shot("$n-pause$c") }
+            if ("part0" in app.ui.seen) { app.go(SettingsScreen(app)); run(50); press("part0") }
+            for (t in 0..12) at("shop$t", ShopScreen(app, t), 300)
+        }
+        assertEquals("", bad.entries.joinToString("\n") { "${it.key} ${it.value}" })
     }
     private fun l0(p: PlayScreen) = p.s.cfg.set
     /** 영어로 바꿨을 때 번역이 빠진 문구가 없어야 함 · 메뉴 화면 그림 */

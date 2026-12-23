@@ -45,7 +45,7 @@ class App(var act: MainActivity) {
     fun ask(title: String, value: String, max: Int, done: (String) -> Unit) { val e = android.widget.EditText(act).apply { setText(value); setSelection(text.length); isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(max)) }; android.app.AlertDialog.Builder(act).setTitle(title).setView(e).setPositiveButton(android.R.string.ok) { _, _ -> done(e.text.toString().trim()); redraw() }.setNegativeButton(android.R.string.cancel, null).show() }
     fun open(url: String) { runCatching { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
     /** 메일 앱에 앱 버전 · 기기 이름만 채워 열어 줌. 보내는 것은 사용자가 */
-    fun bug() { runCatching { act.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:kgy9948@naver.com?subject=" + Uri.encode("[JustStack ${BuildConfig.VERSION_NAME} Android]") + "&body=" + Uri.encode("\n\n---\n${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")))) }.onFailure { open("https://kgy9948.github.io/JustStack/") } }
+    fun bug() { runCatching { act.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:kgy9948@naver.com?subject=" + Uri.encode("[JustStack ${BuildConfig.VERSION_NAME} Android]") + "&body=" + Uri.encode("\n\n---\n${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")))) }.onFailure { open("https://kgy9948.github.io/StackNow/") } }
     fun paint(c: Canvas, dt: Float): Boolean {
         g.c = c; c.drawColor(skin.bg); c.save(); c.scale(g.s, g.s); Shop.back(g, skin, 0f, 0f, g.w, g.h)
         ui.dt = dt; if (!Opt.calm) Shop.clock += dt; ui.begin(); cur.draw(dt); ui.end(); Toast.draw(this, dt); if (fade > .01f) { g.rect(0f, 0f, g.w, g.h, alpha(skin.bg, fade)); fade -= dt * 7 }

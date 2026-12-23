@@ -63,7 +63,7 @@ class ShopScreen(a: App, start: Int = 0) : Screen(a) {
     /** 묶음 하나: 들어 있는 것 · 한꺼번에 사서 쓰기 */
     private fun setSide(x: Float, y: Float, w: Float, h: Float) {
         val b = pack; g.round(x, y, w, h, 16f, k.panel); g.frame(x + .5f, y + .5f, w - 1, h - 1, 16f, k.edge); val m = Catalog.look.associateWith { q -> b.items.firstOrNull { it.kind == q } ?: Shop.use(q) }; val vh = h - 54 - 66; g.c.save(); g.c.clipRect(x + 10, y + 10, x + w - 10, y + vh); scene(Skin.make(k.dark, m), x + 10, y + 10, w - 20, vh - 10, "set"); g.c.restore()
-        g.fit(T(b.name), x + 16, y + vh + 18, 18f, w - 32, k.text, Al.L, 800); g.fit(b.items.joinToString(" · ") { T(it.name) }, x + 16, y + vh + 42, 12f, w - 32, k.sub); val left = b.items.filter { !Store.owned(it) }; val by = y + h - 54; val bx = x + 10; val bw = w - 20; val p = b.price { Store.owned(it) }
+        g.fit(T(b.name), x + 16, y + vh + 16, 18f, w - 32, k.text, Al.L, 800); g.para(b.items.joinToString(" · ") { T(it.name) }, x + 16, y + vh + 31, w - 32, 11f, k.sub); val left = b.items.filter { !Store.owned(it) }; val by = y + h - 54; val bx = x + 10; val bw = w - 20; val p = b.price { Store.owned(it) }
         if (left.isEmpty()) { val on = b.items.all { Shop.use(it.kind) === it }; if (on) u.button("act", bx, by, bw, 44f, T("사용 중"), 2) else if (u.button("act", bx, by, bw, 44f, T("한꺼번에 사용하기"), 1)) b.items.forEach { Shop.equip(a, it) } }
         else if (ask >= 0) confirm(p, x, y + vh, w, bx, by, bw) { if (Store.buy(b)) { b.items.forEach { Shop.equip(a, it) }; true } else false }
         else { val lack = p - Store.coins; if (u.button("act", bx, by, bw, 44f, if (lack > 0) I18n.f("{0} 코인이 모자랍니다", Store.num(lack.toLong())) else I18n.f("{0} 코인으로 사기", Store.num(p.toLong())), if (lack > 0) 0 else 1)) { if (lack > 0) a.sfx.play(Snd.Deny) else ask = clock } }
@@ -136,6 +136,7 @@ class ShopScreen(a: App, start: Int = 0) : Screen(a) {
 }
 
 class AchScreen(a: App) : Screen(a) {
+    override val x0 get() = g.left + 18
     private var grp = 0
     override fun back(): Boolean { a.go(HomeScreen(a)); return true }
     override fun draw(dt: Float) {

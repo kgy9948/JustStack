@@ -75,14 +75,14 @@ object Pads {
 
     /** 막는 곳(판 · 홀드 · 다음 …)과 겹치면 가장 가까운 빈 곳으로 밀고, 그래도 안 되면 줄임. 화면 밖으로는 나가지 않음 */
     fun fit(b0: Btn, block: List<Box>, a: Box): Btn {
-        var b = b0; if (b.w > a.w || b.h > a.h) b = b.move(b.cx, b.cy, min(a.w / b.w, a.h / b.h)); fun inside(q: Btn) = q.move(q.cx.coerceIn(a.x + q.w / 2, max(a.x + q.w / 2, a.x + a.w - q.w / 2)), q.cy.coerceIn(a.y + q.h / 2, max(a.y + q.h / 2, a.y + a.h - q.h / 2)))
+        var far: Btn? = null; var b = b0; if (b.w > a.w || b.h > a.h) b = b.move(b.cx, b.cy, min(a.w / b.w, a.h / b.h)); fun inside(q: Btn) = q.move(q.cx.coerceIn(a.x + q.w / 2, max(a.x + q.w / 2, a.x + a.w - q.w / 2)), q.cy.coerceIn(a.y + q.h / 2, max(a.y + q.h / 2, a.y + a.h - q.h / 2)))
         for (step in 0 until 40) {
             b = inside(b); if (block.none { it.cuts(b) }) return b
             // 막는 상자들의 가장자리에 맞춘 자리 가운데 가장 가까운 빈 곳
             var best: Btn? = null; var bd = 1e9f; val xs = arrayListOf(b.cx); val ys = arrayListOf(b.cy); for (o in block) { xs.add(o.x - b.w / 2 - .5f); xs.add(o.x + o.w + b.w / 2 + .5f); ys.add(o.y - b.h / 2 - .5f); ys.add(o.y + o.h + b.h / 2 + .5f) }
             for (x in xs) for (y in ys) { val q = b.move(x, y); if (q.x < a.x - .01f || q.x + q.w > a.x + a.w + .01f || q.y < a.y - .01f || q.y + q.h > a.y + a.h + .01f || block.any { it.cuts(q) }) continue; val d = hypot(x - b.cx, y - b.cy); if (d < bd) { bd = d; best = q } }
-            if (best != null && bd < max(b.w, b.h) * 2.2f) return best; b = b.move(b.cx, b.cy, .93f)
+            if (best != null && bd < max(b.w, b.h) * 2.2f) return best; if (far == null) far = best; b = b.move(b.cx, b.cy, .93f)
         }
-        return b
+        return far ?: b   // 가까이에는 없으면 멀더라도 빈 곳으로
     }
 }

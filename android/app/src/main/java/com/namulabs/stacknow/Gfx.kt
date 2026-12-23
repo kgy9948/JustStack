@@ -56,7 +56,9 @@ class Gfx {
     fun text(t: String, x: Float, y: Float, size: Float, col: Int, al: Al = Al.L, weight: Int = 400) {
         if (t.isEmpty()) return; val f = font(weight); f.textSize = size; f.color = col; f.textAlign = when (al) { Al.L -> Paint.Align.LEFT; Al.C -> Paint.Align.CENTER; Al.R -> Paint.Align.RIGHT }; c.drawText(t, x, y + size * 0.355f, f)
     }
-    fun fit(t: String, x: Float, y: Float, size: Float, max: Float, col: Int, al: Al = Al.L, weight: Int = 400) { val m = measure(t, size, weight); text(t, x, y, if (m > max) size * max / m else size, col, al, weight) }
+    /** 시험: 자리가 좁아 줄인 글과 그 크기 */
+    var tiny: HashMap<String, Float>? = null
+    fun fit(t: String, x: Float, y: Float, size: Float, max: Float, col: Int, al: Al = Al.L, weight: Int = 400) { val m = measure(t, size, weight); if (m > max) tiny?.let { it[t] = kotlin.math.min(it[t] ?: 99f, size * max / m) }; text(t, x, y, if (m > max) size * max / m else size, col, al, weight) }
     private fun para0(t: String, w: Float, size: Float, weight: Int, al: Al) = lay.getOrPut("$t|$w|$size|$weight|$al") {
         if (lay.size > 160) lay.clear(); val f = TextPaint(font(weight)); f.textSize = size; f.textAlign = Paint.Align.LEFT
         StaticLayout.Builder.obtain(t, 0, t.length, f, max(1, w.toInt())).setAlignment(if (al == Al.C) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.18f).setIncludePad(false).build()

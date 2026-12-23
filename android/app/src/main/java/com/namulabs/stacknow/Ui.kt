@@ -86,7 +86,7 @@ class Ui(val g: Gfx) {
         val mxs = max(0f, content - h); region = floatArrayOf(x, y, w, h, mxs); regionId = id; var s = scroll[id] ?: 0f
         if (!down && abs(vel) > 8) { s += vel * dt; vel *= exp(-dt * 4.5f); moving = true } else if (!down) vel = 0f
         if (s < 0 || s > mxs) { if (down) s = s.coerceIn(-40f, mxs + 40) else { val t = s.coerceIn(0f, mxs); s += (t - s) * min(1f, dt * 16); if (abs(s - t) < 0.5f) s = t else moving = true; vel = 0f } }
-        scroll[id] = s; g.c.save(); g.c.clipRect(x - 4, y, x + w + 4, y + h); clipY = y; clipB = y + h; if (mxs > 0) { val bh = h * h / content; bar = floatArrayOf(x + w + 1, y + (h - bh) * (s / mxs).coerceIn(0f, 1f), bh) } else bar = null; return y - s
+        scroll[id] = s; g.c.save(); g.c.clipRect(x - 8, y, x + w + 8, y + h); clipY = y; clipB = y + h; if (mxs > 0) { val bh = h * h / content; bar = floatArrayOf(x + w + 1, y + (h - bh) * (s / mxs).coerceIn(0f, 1f), bh) } else bar = null; return y - s
     }
     private var bar: FloatArray? = null
     fun scrollEnd() { bar?.let { g.round(it[0], it[1], 3f, it[2], 1.5f, k.edge) }; g.c.restore(); clipY = -1f }

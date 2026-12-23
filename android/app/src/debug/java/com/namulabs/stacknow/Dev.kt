@@ -3,10 +3,10 @@ package com.namulabs.stacknow
 import com.namulabs.stacknow.core.*
 object Dev {
     fun start(m: MainActivity, a: App): Screen? {
-        val i = m.intent; i.getStringExtra("lang")?.let { Opt.lang = it }; i.getStringExtra("theme")?.let { Opt.theme = it }; i.getStringExtra("control")?.let { Opt.control = it.toInt() }; if (i.hasExtra("screen")) { Opt.ready = true; a.applyOptions() }
+        val i = m.intent; i.getStringExtra("lang")?.let { Opt.lang = it }; i.getStringExtra("theme")?.let { Opt.theme = it }; i.getStringExtra("control")?.let { Opt.control = it.toInt() }; i.getStringExtra("site")?.let { Update.site = it; Update.api = "$it/api" }; if (i.hasExtra("screen")) { Opt.ready = true; a.applyOptions() }
         val sec = i.getStringExtra("bench")?.toLong(); if (sec != null) android.os.Handler(m.mainLooper).postDelayed({ a.frames = 0; android.os.Handler(m.mainLooper).postDelayed({ report(a, sec) }, sec * 1000) }, 2500)
         val home = { HomeScreen(a) }
-        return when (i.getStringExtra("screen")) { "home" -> home(); "mode" -> ModeScreen(a, Mode.valueOf(i.getStringExtra("mode")!!)); "puzzles" -> PuzzleScreen(a); "lessons" -> LessonScreen(a); "records" -> RecordScreen(a); "help" -> HelpScreen(a); "settings" -> SettingsScreen(a); "first" -> FirstRun(a)
+        return when (i.getStringExtra("screen")) { "home" -> home(); "mode" -> ModeScreen(a, Mode.valueOf(i.getStringExtra("mode")!!)); "puzzles" -> PuzzleScreen(a); "lessons" -> LessonScreen(a); "records" -> RecordScreen(a); "help" -> HelpScreen(a); "settings" -> SettingsScreen(a); "first" -> FirstRun(a); "shop" -> ShopScreen(a, i.getStringExtra("index")?.toInt() ?: 0); "ach" -> AchScreen(a); "update" -> UpdateScreen(a) { HomeScreen(a) }; "editor" -> PlayScreen.editor(a) { SettingsScreen(a) }
             "lesson" -> { val k = i.getStringExtra("index")!!.toInt(); PlayScreen(a, Lessons.all[k].phoneConfig(k)) { LessonScreen(a) } }; "puzzle" -> { val k = i.getStringExtra("index")!!.toInt(); PlayScreen(a, Data.puzzles[k].config(k)) { PuzzleScreen(a) } }
             "play" -> PlayScreen(a, Opt.mode(Mode.valueOf(i.getStringExtra("mode")!!))) { HomeScreen(a) }.also { p -> i.getStringExtra("bot")?.let { b -> p.auto = Bot(b.toInt(), 3).apply { pace = 60; fourWide = i.getStringExtra("mode") == "Four" } } }
             else -> null }
