@@ -36,7 +36,7 @@
 밀기 감도	Swipe sensitivity
 왼손잡이 (단추 좌우 바꾸기)	Left-handed (swap button sides)
 움직임 조작	Motion controls
-흔들어 털기 · 휙 기울여 기울이기	Shake to shake · flick to tilt
+흔들어 털기 · 휙 기울여 기울이기	Shake to settle rows · flick to tilt
 진동	Vibration
 결마다 다른 느낌으로 울림	A different feel for each grain
 새 버전 받기	Get the new version
@@ -158,3 +158,5 @@ JustStack 이 아니거나 판이 다릅니다	This is not JustStack, or it is a
 알 수 없는 신호	Unknown signal
 신호가 너무 많습니다	Too many signals
 보냄 {0} · 받을 줄 {1}	Sent {0} · Incoming {1}
+2 ~ 5칸 조각	2 to 5 cells
+2 ~ 6칸 조각	2 to 6 cells

@@ -83,7 +83,7 @@ class ShopScreen(a: App, start: Int = 0) : Screen(a) {
     }
     /** 나만의 색: 색조 · 진하기 두 막대 */
     private fun mine(x: Float, y: Float, w: Float) {
-        if (noteT < 3f) { g.fit(note, x + w / 2, y + 30, 14f, w - 32, k.accent, Al.C, 700); return }; val h0 = Palette.hueNow; val s0 = Palette.satNow; val q = (w - 44) / 2; for (i in 0 until 24) g.rect(x + 20 + i * (q - 8) / 24, y + 21, (q - 8) / 24 + .5f, 6f, Palette.make(i * 15f, 1f, k.dark).c[6]); val h1 = u.slider("phue", x + 16, y + 0, q, T("색"), "", h0, 0f, 355f, 5f); val s1 = u.slider("psat", x + 28 + q, y + 0, q, T("진하기"), "${(s0 * 100).roundToInt()}%", s0, 0f, 1f, .05f); if (h1 != h0 || s1 != s0) { Palette.tune(h1, s1); a.applyOptions() }
+        if (noteT < 3f) { g.fit(note, x + w / 2, y + 30, 14f, w - 32, k.accent, Al.C, 700); return }; val h0 = Palette.hueNow; val s0 = Palette.satNow; val q = (w - 44) / 2; for (i in 0 until 24) g.rect(x + 20 + i * (q - 8) / 24, y + 23, (q - 8) / 24 + .5f, 5f, Palette.make(i * 15f, 1f, k.dark).c[6]); val h1 = u.slider("phue", x + 16, y + 0, q, T("색"), "", h0, 0f, 355f, 5f); val s1 = u.slider("psat", x + 28 + q, y + 0, q, T("진하기"), "${(s0 * 100).roundToInt()}%", s0, 0f, 1f, .05f); if (h1 != h0 || s1 != s0) { Palette.tune(h1, s1); a.applyOptions() }
     }
     private fun clip() = a.act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
     private fun say(s: String) { note = s; noteT = 0f }

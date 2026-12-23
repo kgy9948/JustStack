@@ -36,7 +36,7 @@ fun Lesson.phoneConfig(i: Int) = config(i).apply { touch = i >= Data.lessons.siz
 object Menu {
     val modes = listOf(Mode.Endless, Mode.Sprint, Mode.Timed, Mode.Four, Mode.Survive, Mode.Versus, Mode.Puzzle, Mode.Practice)
     /** 고정 모드: 조각 묶음 넷. 여덟 모드와 기록이 묶음마다 따로 */
-    val fams = listOf(SetKind.Full, SetKind.Four, SetKind.Five, SetKind.Six); val famSub = listOf("2 · 3 · 4 · 5칸 조각", "4칸 조각만", "5칸 조각만 (펜토미노)", "2 · 3 · 4 · 5 · 6칸 조각"); val famIcon = intArrayOf(8, 12, 22, 66)
+    val fams = listOf(SetKind.Full, SetKind.Four, SetKind.Five, SetKind.Six); val famSub = listOf("2 ~ 5칸 조각", "4칸 조각만", "5칸 조각만 (펜토미노)", "2 ~ 6칸 조각"); val famIcon = intArrayOf(8, 12, 22, 66)
     fun famOf(s: SetKind) = when (s) { SetKind.Zig -> SetKind.Four; SetKind.Small, SetKind.Big -> SetKind.Full; else -> s }
     fun famName(s: SetKind) = when (famOf(s)) { SetKind.Four -> "Ttacks"; SetKind.Five -> "Ptacks"; SetKind.Six -> "Htacks"; else -> "Stacks" }
     fun title(c: Config) = if (c.mode == Mode.Lesson || c.mode == Mode.Quad || c.mode == Mode.Penta) T(PlayScreen.modeName(c)) else famName(c.set) + " · " + T(PlayScreen.modeName(c))

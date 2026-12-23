@@ -209,7 +209,7 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
     // ═══════════ 그리기 ═══════════
     override fun draw(dt: Float) {
         update(dt); layout(); val m = s.me; if (v.g !== m) v.set(m); val sizes = Opt.patterns; if (player != null && s !== player.s) { s = player.s; v = BoardView(s.me, a); v2 = s.foe?.let { BoardView(it, a, true, true) }; relayout(); layout() }
-        a.tiles.prepare(g, k, v.cell, sizes); v.events(); v.marks = if (ctl == 3 && player == null && !run.busy && (live || edit != null)) Marks(sug, sel) else null; v.draw(dt); v2?.let { a.tiles.prepare(g, k, it.cell, sizes); it.events(); it.draw(dt); g.fit(if (net != null) net.link.peer + (if (net.pingMs >= 0) " ${net.pingMs}ms" else "") else I18n.f("컴퓨터 {0}단계", s.cfg.foe), it.x + it.bw / 2, it.y - it.bh - 12, 11f, 66f, k.sub, Al.C) }
+        a.tiles.prepare(g, k, v.cell, sizes); v.events(); v.marks = if (ctl == 3 && player == null && !run.busy && (live || edit != null)) Marks(sug, sel) else null; v.draw(dt); v2?.let { a.tiles.prepare(g, k, it.cell, sizes); it.events(); it.draw(dt); g.fit(if (net != null) net.link.peer + (if (net.pingMs >= 0) " ${net.pingMs}ms" else "") else T("봇") + " " + s.cfg.foe, it.x + it.bw / 2, it.y - it.bh - 12, 11f, 66f, k.sub, Al.C) }
         a.tiles.prepare(g, k, 16f, sizes); hud(m); val tr = m.topRow(); a.sfx.tension = (tr / 18f).coerceIn(0f, 1f)
         if (st == St.Count) { val n = ceil(count * 2).toInt(); g.text(if (n > 2) "3" else "$n", v.x + v.bw / 2, v.y - v.bh * .55f, 64f, alpha(k.text, .8f), Al.C, 800) }
         if (player != null) replayBar(); if (lesson != null) lessonBox(); if (palOpen) palette()

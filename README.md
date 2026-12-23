@@ -37,7 +37,8 @@
 사람과 대전은 두 기기가 직접 이어집니다(TCP 47824, 방 찾기 UDP 47825). 중계 서버가 없어서 다른 집에 있는 사람과는 Tailscale 같은 VPN 이나 공유기 포트 열기가 필요합니다.
 
 ## Android 판에만 있는 것
-- **조작 세 가지**: 밀기(끌면 따라오고, 톡 치면 회전, 튕기면 바로 내리기 · 홀드) · 단추 · 짚어 놓기(짚은 열로 바로 오고 떼면 떨어짐)
+- **조작 네 가지**: 밀기(끌면 따라오고, 톡 치면 회전, 튕기면 바로 내리기 · 홀드) · 단추 · 짚어 놓기(짚은 열로 바로 오고 떼면 떨어짐) · **터치 어시스트**(1.4 — 판을 톡 치면 그곳에 가장 잘 맞는 자리로. 실제로 갈 수 있는 자리만 나오고 기록은 따로)
+- 단추 크기 80 ~ 160%, 단추마다 끌어 옮기고 크기를 바꾸는 배치 화면(세로 · 가로 · 태블릿 따로), 진하기, 왼손잡이
 - **손끝** 규칙 — 칸을 60개 지울 때마다 하나씩 차는 폰 전용 힘
   - **문지르기**: 쌓인 칸을 꾹 눌러 끌면 지나간 칸이 그 결로 물듦(다섯 칸까지)
   - **흔들어 털기**: 폰을 흔들면 위 여섯 줄이 빈칸으로 내려앉음
@@ -81,7 +82,7 @@ StackNow isn't only about clearing lines. Every piece is **wave, wood or stone**
 
 **Versus**: play a person or a bot (five levels). Devices connect directly over your network, PC and phone can play each other, and two people can share one PC. There is no relay server, so playing across networks needs a VPN such as Tailscale or an open port (TCP 47824).
 
-**Only on Android**: swipe, button or touch-and-drop controls, plus Fingertip power. Rub stacked cells to change their grain, shake the phone to settle the top rows, or spread two fingers to split the board. Flick the phone to tilt, and feel a different vibration for each grain.
+**Only on Android**: swipe, button, touch-and-drop or touch-assist controls (1.4: tap the board and the piece goes into the best fit it can really reach, with separate records), buttons you can resize and move, plus Fingertip power. Rub stacked cells to change their grain, shake the phone to settle the top rows, or spread two fingers to split the board. Flick the phone to tilt, and feel a different vibration for each grain.
 
 **Also**: replays shared between phone and PC, rebindable keys and XInput gamepads, colour-blind patterns, reduced flashing, light/dark/auto themes, Korean and English. All sound is synthesized on the spot.
 
