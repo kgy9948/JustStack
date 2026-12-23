@@ -95,7 +95,7 @@ object Update {
     fun resumed(act: MainActivity) { if (st == St.Allow && act.packageManager.canRequestPackageInstalls()) { again(); download(act) } }
     fun newer(a: String, b: String): Boolean { val x = a.split('.').map { it.toIntOrNull() ?: 0 }; val y = b.split('.').map { it.toIntOrNull() ?: 0 }; for (i in 0 until maxOf(x.size, y.size)) { val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }; if (d != 0) return d > 0 }; return false }
     /** 릴리스 글에서 지금 언어 부분만: 한국어가 먼저, 'English' 제목 뒤가 영어 */
-    fun notes(t: String, english: Boolean): String { val l = t.replace("\r", "").split('\n'); val i = l.indexOfFirst { Regex("#*\\s*\\**English.*", RegexOption.IGNORE_CASE).matches(it.trim()) }; val p = if (i < 0) l else if (english) l.drop(i + 1) else l.take(i); return p.joinToString("\n") { it.replace(Regex("^#+\\s*"), "").replace(Regex("^\\s*[-*]\\s+"), "·  ").replace("**", "").replace("`", "") }.trim().take(2500) }
+    fun notes(t: String, english: Boolean): String { val l = t.replace("\r", "").split('\n'); val i = l.indexOfFirst { Regex("#*\\s*\\**English.*", RegexOption.IGNORE_CASE).matches(it.trim()) }; val p = if (i < 0) l else if (english) l.drop(i + 1) else l.take(i); return p.filter { !Regex("\\s*-{3,}\\s*").matches(it) }.joinToString("\n") { it.replace(Regex("^#+\\s*"), "").replace(Regex("^\\s*[-*]\\s+"), "·  ").replace("**", "").replace("`", "") }.trim().take(2500) }
 }
 
 class UpdateScreen(a: App, private val from: () -> Screen) : Screen(a) {

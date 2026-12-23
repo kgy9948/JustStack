@@ -35,10 +35,10 @@ class Haptic(c: Context) {
 /** 창이 다시 만들어져도(글꼴 · 색 테마가 바뀔 때 등) 하던 판을 잃지 않게 액티비티와 따로 둠 */
 class App(var act: MainActivity) {
     var redraw: () -> Unit = {}
-    val g = Gfx(); val ui = Ui(g); val tiles = Tiles(); val sfx = Sfx(); val haptic = Haptic(act.applicationContext); var skin = Opt.skin(act); lateinit var cur: Screen; val ready get() = this::cur.isInitialized; private var fade = 1f; var pad = false
+    val g = Gfx(); val ui = Ui(g); val tiles = Tiles(); val sfx = Sfx(); val haptic = Haptic(act.applicationContext); var skin = Opt.skin(act); lateinit var cur: Screen; val ready get() = this::cur.isInitialized; private var fade = 1f; private var busy = false; var pad = false
     val times = FloatArray(4096); val work = FloatArray(4096); val cpu = FloatArray(4096); var frames = 0
     init { ui.k = skin; ui.onClick = { sfx.play(Snd.Click); haptic.play(Hap.Click) } }
-    fun go(s: Screen) { if (this::cur.isInitialized) cur.leave(); cur = s; fade = 1f; ui.leave(); act.lock(s.fixed); redraw() }
+    fun go(s: Screen) { if (this::cur.isInitialized) cur.leave(); cur = s; fade = if (Opt.calm) 0f else .5f; ui.leave(); act.lock(s.fixed); redraw() }
     fun watch(file: String, from: () -> Screen) { runCatching { go(PlayScreen(this, Store.open(file), from)) }.onFailure { sfx.play(Snd.Deny) } }
     fun applyOptions() { Opt.save(); I18n.init(act, Opt.lang); skin = Opt.skin(act); ui.k = skin; sfx.sfx = Opt.sfx / 100f; sfx.music = Opt.music / 100f; Shop.sound(this); act.bars(); act.sensors(); redraw() }
     /** 한 줄 입력 창 (주소 · 이름) */
@@ -47,15 +47,20 @@ class App(var act: MainActivity) {
     /** 메일 앱에 앱 버전 · 기기 이름만 채워 열어 줌. 보내는 것은 사용자가 */
     fun bug() { runCatching { act.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:kgy9948@naver.com?subject=" + Uri.encode("[JustStack ${BuildConfig.VERSION_NAME} Android]") + "&body=" + Uri.encode("\n\n---\n${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}")))) }.onFailure { open("https://kgy9948.github.io/StackNow/") } }
     fun paint(c: Canvas, dt: Float): Boolean {
-        g.c = c; c.drawColor(skin.bg); c.save(); c.scale(g.s, g.s); Shop.back(g, skin, 0f, 0f, g.w, g.h)
-        ui.dt = dt; if (!Opt.calm) Shop.clock += dt; ui.begin(); cur.draw(dt); ui.end(); Toast.draw(this, dt); if (fade > .01f) { g.rect(0f, 0f, g.w, g.h, alpha(skin.bg, fade)); fade -= dt * 7 }
+        val pre = cur.animating || fade > .01f || Toast.on; g.c = c; c.drawColor(skin.bg); c.save(); c.scale(g.s, g.s); Shop.back(g, skin, 0f, 0f, g.w, g.h)
+        ui.dt = dt; if (!Opt.calm) Shop.clock += dt; ui.begin(); cur.draw(dt); ui.end(); Toast.draw(this, dt); if (fade > .01f) { g.rect(0f, 0f, g.w, g.h, alpha(skin.bg, fade)); fade -= dt * 6 }
         if (Opt.fps && frames > 60) { val n = min(frames, 240); var s = 0f; var m = 0f; var w = 0f; for (i in 1..n) { val t = times[(frames - i) and 4095]; s += t; m = max(m, t); w += work[(frames - i) and 4095] }; g.text(String.format(java.util.Locale.US, "%.0f fps · max %.1f · cpu %.2f ms", 1000 * n / s, m, w / n), g.left + 60, g.h - g.bottom - 4, 10f, skin.sub) }
-        c.restore(); return cur.animating || fade > .01f || Toast.on || ui.changed
+        c.restore()
+        // 움직임이 끝나는 그림은 끝나기 '바로 앞' 모습으로 그려져 있음(먼저 그리고 나중에 시간을 더하므로). 한 장 더 그려 끝 모습을 남김:
+        // 이것이 없으면 새 화면이 흐린 채, 움직임이 덜 끝난 채 멈춰 있다가 다음에 만질 때에야 바뀜
+        val more = pre || cur.animating || fade > .01f || Toast.on || ui.changed; val go = more || busy; busy = more; return go
     }
 }
 
 class GameView(act: MainActivity, val app: App) : View(act) {
     private var last = 0L; private var playTouch = false; private var finger = -1; private var edgeOn = false
+    /** 시험(debug): 손가락 신호가 난 때 → 그 뒤 첫 그림이 화면으로 넘어간 때 */
+    private var touchedAt = 0L; private var seenAt = 0L; val lag = ArrayList<Float>(); val drawLag = ArrayList<Float>()
     init { app.redraw = { postInvalidateOnAnimation() }; isFocusable = true; isFocusableInTouchMode = true; keepScreenOn = false }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { app.g.size(w, h, resources.displayMetrics.density); insets(rootWindowInsets); app.ui.cancel(); edgeOn = false; if (app.ready) { app.cur.resized(); edges() } }
     /** 게임 중에는 화면 옆을 쓸어도 뒤로 가지 않게 (판 옆 단추를 누르다 나가는 일이 없도록). 멈추면 원래대로 */
@@ -67,11 +72,13 @@ class GameView(act: MainActivity, val app: App) : View(act) {
     }
     override fun onApplyWindowInsets(i: WindowInsets): WindowInsets { insets(i); return i }
     override fun onDraw(c: Canvas) {
+        if (BuildConfig.DEBUG && touchedAt > 0 && Build.VERSION.SDK_INT >= 29 && isHardwareAccelerated) { val q = touchedAt; touchedAt = 0; viewTreeObserver.registerFrameCommitCallback { val v = (System.nanoTime() / 1e6 - q).toFloat(); post { lag.add(v) } } }
+        val q0 = if (BuildConfig.DEBUG) seenAt.also { seenAt = 0 } else 0L
         val now = System.nanoTime(); val c0 = Debug.threadCpuTimeNanos(); val dt = if (last == 0L) .016f else (now - last) / 1e9f; last = now; val more = app.paint(c, min(dt, .25f)); keepScreenOn = app.cur is PlayScreen; edges()
-        app.times[app.frames and 4095] = dt * 1000; app.work[app.frames and 4095] = (System.nanoTime() - now) / 1e6f; app.cpu[app.frames and 4095] = (Debug.threadCpuTimeNanos() - c0) / 1e6f; app.frames++; if (more) postInvalidateOnAnimation() else if (app.skin.back >= 10 && !Opt.calm) postInvalidateDelayed(45) else last = 0
+        app.times[app.frames and 4095] = dt * 1000; app.work[app.frames and 4095] = (System.nanoTime() - now) / 1e6f; app.cpu[app.frames and 4095] = (Debug.threadCpuTimeNanos() - c0) / 1e6f; app.frames++; if (q0 > 0) drawLag.add((System.nanoTime() / 1e6 - q0).toFloat()); if (more) postInvalidateOnAnimation() else if (app.skin.back >= 10 && !Opt.calm) postInvalidateDelayed(45) else last = 0
     }
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        app.pad = false; if (e.actionMasked == MotionEvent.ACTION_DOWN) { requestUnbufferedDispatch(e); playTouch = false; finger = -1 }; if (app.cur.touch(e)) { if (e.actionMasked == MotionEvent.ACTION_DOWN) playTouch = true; postInvalidateOnAnimation(); return true }; if (playTouch) return true
+        if (BuildConfig.DEBUG && touchedAt == 0L) { touchedAt = e.eventTime; seenAt = touchedAt }; app.pad = false; if (e.actionMasked == MotionEvent.ACTION_DOWN) { requestUnbufferedDispatch(e); playTouch = false; finger = -1 }; if (app.cur.touch(e)) { if (e.actionMasked == MotionEvent.ACTION_DOWN) playTouch = true; postInvalidateOnAnimation(); return true }; if (playTouch) return true
         // 메뉴: 마지막에 짚은 손가락을 따름 (다른 손가락이 화면에 얹혀 있어도 단추가 눌리게)
         val i = e.actionIndex; when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { if (finger >= 0) app.ui.cancel(); finger = e.getPointerId(i); app.ui.touchDown(e.getX(i) / app.g.s, e.getY(i) / app.g.s) }

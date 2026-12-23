@@ -23,7 +23,7 @@ import kotlin.math.min
 class TouchTest {
     private lateinit var act: MainActivity; private lateinit var v: GameView; private lateinit var app: App; private var W = 1080; private var H = 2340; private lateinit var bmp: Bitmap; private lateinit var cv: Canvas
     private fun open(w: Int = 1080, h: Int = 2340, lang: String = "ko", theme: String = "dark", f: () -> Unit = {}) {
-        W = w; H = h; act = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().get(); v = (act.findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0) as GameView; app = v.app; Opt.lang = lang; Opt.theme = theme; Opt.ready = true; f(); app.applyOptions(); app.g.size(w, h, 2.75f); app.g.top = if (h > w) 34f else 0f; app.g.bottom = if (h > w) 16f else 0f; app.g.left = if (w > h) 34f else 0f; bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); cv = Canvas(bmp)
+        W = w; H = h; act = Robolectric.buildActivity(MainActivity::class.java).create().start().resume().get(); v = (act.findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0) as GameView; app = v.app; Update.site = "http://127.0.0.1:9"; Update.api = Update.site; Opt.lang = lang; Opt.theme = theme; Opt.ready = true; f(); app.applyOptions(); app.g.size(w, h, 2.75f); app.g.top = if (h > w) 34f else 0f; app.g.bottom = if (h > w) 16f else 0f; app.g.left = if (w > h) 34f else 0f; bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); cv = Canvas(bmp)
     }
     private fun run(ms: Int) { repeat(maxOf(1, ms / 16)) { SystemClock.sleep(16); app.paint(cv, .016f) } }
     private fun shot(n: String) { val d = System.getProperty("sn.shots") ?: ""; if (d.isNotEmpty()) { File(d).mkdirs(); app.paint(cv, .016f); val b = Bitmap.createScaledBitmap(bmp, W * 2 / 5, H * 2 / 5, true); File(d, "$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
@@ -177,6 +177,31 @@ class TouchTest {
         open(); val i = Catalog.get("theme.mine")!!; Store::class.java.getDeclaredMethod("setCoins", Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(Store, 99999); assertTrue(Store.buy(i)); Shop.equip(app, i); app.go(ShopScreen(app, 1)); run(200); shot("shop-mine"); val cb = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         press("pcopy"); val code = cb.primaryClip!!.getItemAt(0).text.toString(); assertTrue(code, code.startsWith("NOWP1.")); val was = app.skin.bg; val q = Palette.make(20f, 1f, true); cb.setPrimaryClip(android.content.ClipData.newPlainText("t", Palette.write(q))); run(3200); press("ppaste"); assertNotEquals(was, app.skin.bg); shot("shop-mine2"); val now = app.skin.bg
         cb.setPrimaryClip(android.content.ClipData.newPlainText("t", "안녕")); run(3200); press("ppaste"); assertEquals(now, app.skin.bg); cb.setPrimaryClip(android.content.ClipData.newPlainText("t", code)); run(3200); press("ppaste"); assertEquals("되돌아옴", was, app.skin.bg)
+    }
+    /** '한 번 더 눌러야 반영되는' 버그: 모든 화면의 모든 누를 곳을 한 번씩 눌러, 누른 뒤 둘째 그림이 가만히 둔 끝 모습과 똑같고 그 뒤로는 더 그리지 않는지 */
+    @Test fun everyTapSettles() {
+        val bad = ArrayList<String>(); var n = 0; var live = 0; val skip = setOf("web", "bug", "wipe", "chk")
+        open(540, 5200, "ko", "dark") { Opt.asSeen = true; Opt.sfx = 0 }; app.g.size(540, 5200, 1.3f); Store::class.java.getDeclaredMethod("setCoins", Int::class.javaPrimitiveType).apply { isAccessible = true }.invoke(Store, 999999)
+        val a = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); val z = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); fun draw(b: Bitmap): Boolean { SystemClock.sleep(16); return app.paint(Canvas(b), .016f) }
+        val l = ArrayList<Pair<String, () -> Screen>>(); l.add("home" to { HomeScreen(app) }); for (m in Menu.modes) if (m != Mode.Puzzle) l.add("mode$m" to { ModeScreen(app, m, SetKind.Four) }); l.add("settings" to { SettingsScreen(app) }); l.add("records" to { RecordScreen(app) }); l.add("help" to { HelpScreen(app) }); l.add("ach" to { AchScreen(app) }); l.add("puzzles" to { PuzzleScreen(app) }); l.add("lessons" to { LessonScreen(app) }); l.add("lobby" to { LobbyScreen(app, Config(mode = Mode.Versus, foe = 0)) { HomeScreen(app) } }); for (t in 0..12) l.add("shop$t" to { ShopScreen(app, t) }); l.add("editor" to { PlayScreen.editor(app) { SettingsScreen(app) } })
+        for (c in 0..3) for ((name, make) in l) {
+            if (c > 0 && name != "settings" && name != "editor") continue; fun fresh() { Opt.calm = true; Opt.control = c; Opt.music = 0; Opt.theme = "dark"; Opt.lang = "ko"; app.applyOptions(); Toast.clear(); app.go(make()); var k = 0; while (draw(a) && k++ < 40) {} }
+            app.ui.seen.clear(); fresh(); val ids = app.ui.seen.filter { (_, p) -> p.first in 0f..app.g.w && p.second in 0f..app.g.h }.keys.toList()
+            for (id in ids) {
+                if (id in skip) continue; fresh(); val (x, y) = app.ui.seen[id] ?: continue; ev(0, x, y); draw(a); ev(1, x, y); draw(a); draw(a); Store.news.clear(); var k = 0; while (draw(z) && k++ < 60) {}; n++
+                if (k >= 60) { live++; continue }; if (!a.sameAs(z) && !Toast.on) { if (bad.size < 3) { val d = System.getProperty("sn.shots") ?: ""; if (d.isNotEmpty()) for ((q, b) in listOf("a" to a, "z" to z)) File(d, "tap${bad.size}$q.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; bad.add("$name 조작$c $id") }; if (draw(a)) bad.add("$name 조작$c $id 가만히 있는데 계속 그림")
+            }
+        }
+        println("누른 곳 $n · 저절로 움직이는 화면으로 넘어간 것 $live"); assertTrue(n > 350); assertEquals("", bad.joinToString("\n"))
+    }
+    /** 느린 기기: 첫 장을 그리는 데 오래 걸려도(시간이 한꺼번에 흘러도) 멈춘 그림은 끝 모습이어야 함. 1.3 에서는 새 화면이 흐린 채 멈췄음 */
+    @Test fun slowFramesStillFinish() {
+        open(); val z = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); for (dt in listOf(.016f, .05f, .12f, .25f)) for (s in listOf<() -> Screen>({ SettingsScreen(app) }, { ShopScreen(app) }, { RecordScreen(app) }, { ModeScreen(app, Mode.Versus) }, { HelpScreen(app) })) { app.go(s()); var k = 0; while (app.paint(cv, dt) && k++ < 200) {}; assertTrue(k < 200); app.paint(Canvas(z), dt); assertTrue("${app.cur.javaClass.simpleName} $dt", bmp.sameAs(z)) }
+    }
+    /** 게임 단추는 손가락이 닿는 순간 들음 (뗄 때까지 기다리지 않음) */
+    @Test fun buttonsOnTouchDown() {
+        open { Opt.control = 1 }; val p = play(); val g = p.s.me; fun down(id: String, f: () -> Unit) { val b = pad(p, id); ev(0, b.cx, b.cy); f(); SystemClock.sleep(30); ev(1, b.cx, b.cy); app.paint(cv, .016f) }
+        val x = g.x; down("left") { assertEquals(x - 1, g.x) }; down("right") { assertEquals(x, g.x) }; val r = g.r; down("cw") { assertEquals((r + 1) and 3, g.r) }; down("ccw") { assertEquals(r, g.r) }; down("flip") { assertEquals((r + 2) and 3, g.r) }; down("soft") { assertTrue(g.held(Act.Soft)) }; val c = g.cur; down("hold2") { assertEquals(c, g.slots[0].p) }; down("hard") { assertEquals(1, g.pieces) }; run(300); down("pause") { assertEquals(PlayScreen.St.Pause, p.st) }
     }
     /** 모든 화면을 두 언어 · 두 테마 · 세 모양으로 그려 보고, 자리가 좁아 너무 작아진 글을 찾음 */
     @Test fun everyScreen() {
