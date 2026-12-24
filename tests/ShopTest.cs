@@ -10,9 +10,16 @@ namespace StackNow.Tests
     {
         static double Lum(int c) { double F(int v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); } return 0.2126 * F(c >> 16 & 255) + 0.7152 * F(c >> 8 & 255) + 0.0722 * F(c & 255); }
         static double Con(int a, int b) { double x = Lum(a), y = Lum(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
+        /// <summary>블록이 판에서 보이는 정도: 실제로 그려지는 모습으로 (네온 · 또렷한 세 색은 테두리가, 밤하늘은 어둡게 섞은 바탕과 밝은 테두리가 보임)</summary>
+        static double Seen(Item b, string d, int v, int board)
+        {
+            int st = (int)b.Num("style", 0); int Mix(int x, int y, double t) { int F(int s) { int p = x >> s & 255, q = y >> s & 255; return (int)(p + (q - p) * t) << s; } return F(16) | F(8) | F(0); }
+            if (st == 16) return Math.Max(Con(v, board), d == "light" ? Con(0x1A1A1A, board) : 0); if (st == 13) return Math.Max(Con(Mix(0x10142A, v, 0.36), board), Con(Mix(v, 0xFFFFFF, 0.25), board)); return Con(v, board);
+        }
         static void ShopTest()
         {
-            Catalog.Load(File.ReadAllText("src/shop.tsv")); Check(Catalog.Items.Select(i => i.Id).Concat(Catalog.Achs.Select(a => a.Id)).GroupBy(x => x).All(g => g.Count() == 1), "이름표가 겹치지 않음");
+            Eq(Catalog.Items.Count, File.ReadAllLines("src/shop.tsv").Count(l => l.StartsWith("item\t") && l.Split('\t')[2] != "pad"), "표의 모든 물건"); foreach (var s in Catalog.Sets) { var l = s.Items; Check(l.Count >= 4 && l.All(i => i.Price > 0) && l.Select(i => i.Kind).Distinct().Count() == l.Count, s.Id + " 묶음"); Eq(s.Price(i => true), 0, s.Id + " 다 가졌으면 0"); int full = l.Sum(i => i.Price); Check(s.Price(i => false) <= full * 3 / 4 && s.Price(i => false) > full * 0.7, s.Id + " 값"); }
+            Check(Catalog.Items.Select(i => i.Id).Concat(Catalog.Achs.Select(a => a.Id)).GroupBy(x => x).All(g => g.Count() == 1), "이름표가 겹치지 않음");
             var stats = "plays lines melted echoes echo streak skills tucks cleans foe uwins lesson puzzle owned gifts achs level hours modes score survive pieces wins plays.Sprint plays.Timed plays.Four plays.Survive".Split(' ');
             foreach (var k in Catalog.Kinds) { var l = Catalog.Of(k); Check(l.Count >= 6, k + " 개수"); Eq(l[0].Price, 0, k + " 첫 물건은 무료"); }
             foreach (var a in Catalog.Achs) { Check(stats.Contains(a.Stat), a.Id + " 통계 " + a.Stat); Check(a.Goal > 0 && a.Reward > 0, a.Id + " 값"); }
@@ -22,13 +29,13 @@ namespace StackNow.Tests
             foreach (var i in Catalog.Items)
             {
                 Check(i.Price >= 0 ? i.Need == null && i.Level == 0 : i.Level > 0 || Catalog.GetAch(i.Need) != null, i.Id + " 여는 방법");
-                if (i.Kind == "bgm") { Eq(i.Nums("scale", 1, 2, 3, 4, 5).Length, 5, i.Id + " 음계"); foreach (var m in new[] { "kick", "snare", "hat", "arpmask" }) Check(i.Mask(m, 0) >> 16 == 0, i.Id + " " + m); }
+                if (i.Kind == "bgm") { Check(i.Nums("scale", 1, 2, 3, 4, 5).Length is int sn && (sn == 5 || sn == 7), i.Id + " 음계"); foreach (var m in new[] { "kick", "snare", "hat", "arpmask", "lowmask" }) Check(i.Mask(m, 0) >> 16 == 0, i.Id + " " + m); }
                 foreach (var d in new[] { "dark", "light" })
                 {
                     var c = i.Hex(d); if (c == null) continue; Eq(c.Length, i.Kind == "theme" ? 10 : 3, i.Id + " 색 수"); if (i.Kind != "theme") continue; string n = i.Id + " " + d;
                     foreach (int bg in new[] { 0, 1, 2 }) { Check(Con(c[4], c[bg]) >= 7, n + " 글 " + bg); Check(Con(c[5], c[bg]) >= 4.4, $"{n} 흐린 글 {bg} {Con(c[5], c[bg]):0.0}"); }
                     Check(Con(c[7], c[6]) >= 4.5, $"{n} 단추 글 {Con(c[7], c[6]):0.0}"); Check(Con(c[6], c[1]) >= 4, $"{n} 강조 {Con(c[6], c[1]):0.0}");
-                    foreach (var b in Catalog.Of("block")) { var q = b.Hex(d); if (q != null) foreach (int v in q) Check(Con(v, c[8]) >= 2, $"{b.Id} 이 {n} 판에서 {Con(v, c[8]):0.0}"); }
+                    foreach (var b in Catalog.Of("block")) { var q = b.Hex(d); if (q != null) foreach (int v in q) Check(Seen(b, d, v, c[8]) >= 2, $"{b.Id} 이 {n} 판에서 {Seen(b, d, v, c[8]):0.0}"); }
                 }
             }
             var g = new Game(new Config()); g.HalfLines = 20; g.Dissolved = 25; g.Echoes = 3; g.Cleans = 1; Eq(Catalog.Coins(g, true), 10 + 2 + 6 + 15 + 20, "코인"); g.HalfLines = 9999; Eq(Catalog.Coins(g, false), 400, "코인 최대");

@@ -918,3 +918,45 @@ StackNow 가 아니거나 판이 다릅니다	That isn't StackNow, or the versio
 빛나는 수집	Shining collection
 코인으로 살 수 없는 물건 14개 열기	Unlock 14 items that coins cannot buy
 귀퉁이	Corners
+어시스트	Assist
+어시스트 (마우스 · 터치)	Assist (mouse · touch)
+판을 클릭하면 그곳에 가장 잘 맞는 자리로. 기록은 따로 남음	Click the board to drop into the best fit there. Separate records
+판을 클릭하면 그곳에 가장 잘 맞는 자리로 들어감. 기록은 따로 남음	Click the board and the piece takes the best fit there. Separate records
+먼저 보여 줄 추천 자리	Suggestions to show
+배경	Background
+판 테두리	Board frame
+내려놓기 자취	Drop trail
+숫자 모양	Number style
+칭호	Title
+판의 아무 곳이나 클릭하면, 지금 조각이 그곳에 가장 잘 맞는 모양으로 들어갑니다. 놓일 자리가 먼저 보입니다.	Click anywhere on the board and the piece goes in with the best fit at that spot. You see where it will land first.
+휠을 돌리면 그 근처의 다른 자리, 가운데 단추를 누르면 돌린 모양으로 바뀝니다. 오른쪽 단추는 홀드입니다.	Turn the wheel for other spots nearby, press the middle button to rotate. The right button is hold.
+기운 능력과 홀드 칸은 왼쪽 그림을 클릭해도 됩니다. 키보드도 그대로 함께 쓸 수 있습니다.	You can click the skills and hold slots on the left too. The keyboard keeps working alongside.
+실제로 움직여 갈 수 있는 자리만 나옵니다. 기록은 손으로 둔 판과 따로 남습니다.	Only spots the piece can really reach are offered. Records are kept apart from hand-played games.
+어시스트로 둔 판	Played with assist
+테두리	Frame
+자취	Trail
+숫자	Numbers
+묶음	Sets
+가진 것	Owned
+살 수 있는 것	Affordable
+보상	Rewards
+진열 차례	Shelf order
+싼 것부터	Cheapest
+가진 것부터	Owned first
+여기에 맞는 물건이 없습니다. 위에서 다른 것을 골라 보세요.	Nothing matches here. Pick another filter above.
+모두 가지고 있음	You own all of these
+{0}개	{0} items
+25% 싸게	25% off
+한꺼번에 사용하기	Use all of these
+색조	Hue
+진하기	Strength
+코드 붙여넣기	Paste code
+코드 복사	Copy code
+팔레트 코드를 복사했습니다	Palette code copied
+다른 프로그램이 클립보드를 쓰고 있습니다	Another program is using the clipboard
+복사해 둔 글이 NOWP1 팔레트 코드가 아닙니다	The copied text is not a NOWP1 palette code
+어두운 화면의 색을 바꿨습니다	Dark screen colors changed
+밝은 화면의 색을 바꿨습니다	Light screen colors changed
+알 수 없는 신호	Unknown message
+신호가 너무 많습니다	Too many messages
+없음	None

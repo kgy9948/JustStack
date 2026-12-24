@@ -35,9 +35,10 @@ namespace StackNow.Tests
             }
             if (a.Length > 0 && a[0] == "vectors") { Vectors(a[1]); return 0; }
             if (a.Length > 0 && a[0] == "puzzles") { PuzzleGen.Run(a); return 0; }
+            Catalog.Load(File.ReadAllText("src/shop.tsv"));
             var tests = new Dictionary<string, Action>
             {
-                { "상점 표", ShopTest }, { "규격", SpecTest }, { "가방", BagTest }, { "회전 · 밀어내기", RotateTest }, { "이동 · 반복 입력", MoveTest }, { "내려오기 · 버티기", LockTest }, { "줄 지우기 · 점수", LineTest },
+                { "상점 표", ShopTest }, { "어시스트", AssistTest }, { "나만의 색", PaletteTest }, { "소리", AudioTest }, { "규격", SpecTest }, { "가방", BagTest }, { "회전 · 밀어내기", RotateTest }, { "이동 · 반복 입력", MoveTest }, { "내려오기 · 버티기", LockTest }, { "줄 지우기 · 점수", LineTest },
                 { "홀드 · 묵힘 · 덤 칸", HoldTest }, { "덩이 · 녹음", BondTest }, { "울림", EchoTest }, { "능력", SkillTest }, { "갈라짐", RiftTest }, { "네 칸 너비", FourTest },
                 { "변형", VariantTest }, { "생존 · 대전", RiseTest }, { "같은 씨앗 · 다시 보기", ReplayTest }, { "되돌리기(복제)", CloneTest }, { "마구 누르기", FuzzTest }, { "손끝 (폰)", TouchTest }, { "속도 · 규칙 2", SpeedTest }, { "사람 대전 (네트워크)", NetTest }, { "퍼즐 답", PuzzleGen.Test }, 
             };

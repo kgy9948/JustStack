@@ -33,7 +33,7 @@ namespace StackNow
         /// <summary>조각 · 판이 바뀔 때마다 놓을 수 있는 자리를 다시 찾음</summary>
         void Seek()
         {
-            var m = S.Me; if (m.Pieces != _born) { _born = m.Pieces; _bornAt = App.Now; } if (!AidLive || m.Phase != Phase.Play || !m.HasPiece || _run.Busy) return;
+            var m = S.Me; if (m.Pieces != _born) { _born = m.Pieces; _bornAt = App.Now; } if (!AidLive || m.Phase != Phase.Play || !m.HasPiece || _run.Busy) { if (!m.HasPiece || m.Phase != Phase.Play) { _all = _sug = new List<Place>(); _aPiece = -1; Unpick(); } return; }   // 다음 조각이 나올 때까지 앞 조각의 자리를 남기지 않음
             bool same; unchecked
             {
                 int piece = ((m.Pieces * 31 + m.Cur.Shape) * 31 + (int)m.Cur.Grain) * 2 + (m.HoldUsed ? 1 : 0); if (piece != _aPiece) { _aPiece = piece; _form = -1; _aKey = 0; _hx = -1; Unpick(); }
