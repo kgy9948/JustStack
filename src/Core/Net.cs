@@ -31,7 +31,7 @@ namespace StackNow.Core
         {
             Host = host; _c = c; c.NoDelay = true; c.SendTimeout = 4000; c.ReceiveTimeout = 5000; _s = c.GetStream();
             var n = Encoding.UTF8.GetBytes(me.Length > 24 ? me.Substring(0, 24) : me); var h = Encoding.ASCII.GetBytes(Magic).Concat(new[] { (byte)n.Length }).Concat(n).ToArray(); _s.Write(h, 0, h.Length);
-            var m = Read(4); if (Encoding.ASCII.GetString(m) != Magic) throw new IOException("StackNow 가 아니거나 판이 다릅니다"); Peer = Clean(Encoding.UTF8.GetString(Read(Read(1)[0])));
+            var m = Read(4); if (Encoding.ASCII.GetString(m) != Magic) throw new IOException("JustStack 이 아니거나 판이 다릅니다"); Peer = Clean(Encoding.UTF8.GetString(Read(Read(1)[0])));
             c.ReceiveTimeout = 0; _lastIn = System.Diagnostics.Stopwatch.GetTimestamp(); new Thread(Reader) { IsBackground = true, Name = "net-in" }.Start(); new Thread(Writer) { IsBackground = true, Name = "net-out" }.Start();
         }
         static string Clean(string s) => new string(s.Where(ch => !char.IsControl(ch)).Take(24).ToArray());

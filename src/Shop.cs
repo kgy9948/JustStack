@@ -42,7 +42,7 @@ namespace StackNow
         /// <summary>붙여 넣은 코드: 어두운 팔레트면 어두운 쪽만, 밝은 것이면 밝은 쪽만 바뀜. 읽지 못하면 null</summary>
         public static Palette Paste(string t) { var p = Palette.Parse(t); if (p == null) return null; int i = p.Dark ? 0 : 1; _cur[i] = p; Kit.Set("pal." + i, p.Write()); return p; }
         static int Rgb(C4 c) => (int)Math.Round(c.R * 255) << 16 | (int)Math.Round(c.G * 255) << 8 | (int)Math.Round(c.B * 255);
-        public static string Share(Skin k) => new Palette { Name = "StackNow", Dark = k.Dark, C = new[] { k.Bg, k.Panel, k.Panel2, k.Edge, k.Text, k.Sub, k.Accent, k.OnAccent, k.Grain[1], k.Good, k.Grain[2], k.Bad }.Select(Rgb).ToArray() }.Write();
+        public static string Share(Skin k) => new Palette { Name = "JustStack", Dark = k.Dark, C = new[] { k.Bg, k.Panel, k.Panel2, k.Edge, k.Text, k.Sub, k.Accent, k.OnAccent, k.Grain[1], k.Good, k.Grain[2], k.Bad }.Select(Rgb).ToArray() }.Write();
     }
 
     public sealed class ShopScreen : Screen

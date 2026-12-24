@@ -86,18 +86,18 @@ namespace StackNow.Core
         {
             using (var f = File.OpenRead(path)) using (var z = new GZipStream(f, CompressionMode.Decompress)) using (var r = new BinaryReader(z))
             {
-                int ver = 0; if (r.ReadString() != "SNRP" || (ver = r.ReadInt32()) < 1 || ver > Ver) throw new InvalidDataException("StackNow replay");
+                int ver = 0; if (r.ReadString() != "SNRP" || (ver = r.ReadInt32()) < 1 || ver > Ver) throw new InvalidDataException("JustStack replay");
                 var c = new Config();
                 c.Mode = (Mode)r.ReadInt32(); c.Seed = r.ReadUInt64(); c.Width = r.ReadInt32(); c.GrainOn = r.ReadBoolean(); c.Rift = r.ReadBoolean(); c.Mirror = r.ReadBoolean(); c.Fade = r.ReadBoolean(); c.Flow = r.ReadBoolean(); c.NoHold = r.ReadBoolean(); c.Touch = r.ReadBoolean();
                 c.Gravity = (GravityKind)r.ReadInt32(); c.Set = (SetKind)r.ReadInt32(); c.Previews = r.ReadInt32(); c.Goal = r.ReadInt32(); c.Seconds = r.ReadInt32(); c.Foe = r.ReadInt32(); c.Index = r.ReadInt32(); c.Challenge = r.ReadBoolean(); c.Das = r.ReadInt32(); c.Arr = r.ReadInt32(); c.SoftArr = r.ReadInt32(); c.Rule = 1; if (ver >= 2) { c.Rule = r.ReadInt32(); c.Das100 = r.ReadInt32(); c.Move100 = r.ReadInt32(); c.Soft100 = r.ReadInt32(); } if (ver >= 3) c.Assist = (r.ReadInt32() & 1) != 0;
-                if (c.Width < 4 || c.Width > 16) throw new InvalidDataException("StackNow replay");
+                if (c.Width < 4 || c.Width > 16) throw new InvalidDataException("JustStack replay");
                 var p = new Replay { Cfg = c, When = DateTime.FromBinary(r.ReadInt64()), Score = r.ReadInt64(), Lines = r.ReadInt32(), Ticks = r.ReadInt32(), Hash = r.ReadUInt64(), Winner = r.ReadInt32() };
                 int n = r.ReadInt32(); p.Log = new List<Key3>(headOnly ? 0 : Math.Min(n, 1 << 20)); if (headOnly) return p;
                 int t = 0;
                 for (int i = 0; i < n; i++)
                 {
                     int d = 0, s = 0; byte b; do { b = r.ReadByte(); d |= (b & 0x7f) << s; s += 7; } while (b >= 0x80);
-                    t += d; byte code = r.ReadByte(); bool rub = (code & 0xE0) == 0x20; if (rub ? code > 0x28 : (code & 0x7f) > 13) throw new InvalidDataException("StackNow replay");
+                    t += d; byte code = r.ReadByte(); bool rub = (code & 0xE0) == 0x20; if (rub ? code > 0x28 : (code & 0x7f) > 13) throw new InvalidDataException("JustStack replay");
                     p.Log.Add(new Key3 { Tick = t, Code = code, Arg = rub ? r.ReadUInt16() : (ushort)0 });
                 }
                 return p;

@@ -31,7 +31,7 @@ namespace StackNow
         {
             NowBoot.Load = () => Kit.GetBool("boot.anim", true); NowBoot.Save = v => Kit.Set("boot.anim", v);
             Shown += (s, e) => { if (!Hidden) NowBoot.Play(this, null, true, System.Drawing.Color.FromArgb((int)(Skin.Bg.R * 255), (int)(Skin.Bg.G * 255), (int)(Skin.Bg.B * 255))); };
-            I = this; Text = "StackNow"; AutoScaleMode = AutoScaleMode.None; BackColor = Kit.SystemDark ? System.Drawing.Color.FromArgb(0x14, 0x17, 0x1B) : System.Drawing.Color.FromArgb(0xF3, 0xF0, 0xE9); SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true); SetStyle(ControlStyles.OptimizedDoubleBuffer, false);
+            I = this; Text = "JustStack"; AutoScaleMode = AutoScaleMode.None; BackColor = Kit.SystemDark ? System.Drawing.Color.FromArgb(0x14, 0x17, 0x1B) : System.Drawing.Color.FromArgb(0xF3, 0xF0, 0xE9); SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true); SetStyle(ControlStyles.OptimizedDoubleBuffer, false);
             try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Kit.ExePath); } catch { }
             float d = DeviceDpi / 96f; var wa = System.Windows.Forms.Screen.FromPoint(Cursor.Position).WorkingArea; MinimumSize = new System.Drawing.Size((int)(800 * d), (int)(520 * d));
             int w = (int)Kit.GetNum("win.w", Math.Min(1280 * d, wa.Width * 0.9)), h = (int)Kit.GetNum("win.h", Math.Min(760 * d, wa.Height * 0.9)); ClientSize = new System.Drawing.Size(Math.Min(w, wa.Width), Math.Min(h, wa.Height)); StartPosition = FormStartPosition.CenterScreen; if (Kit.GetBool("win.max", false)) WindowState = FormWindowState.Maximized;

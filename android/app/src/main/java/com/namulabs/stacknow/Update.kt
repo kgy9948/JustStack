@@ -60,7 +60,7 @@ object Update {
     fun download(act: MainActivity) {
         val r = found ?: return; if (st == St.Loading || st == St.Installing) return; if (!BuildConfig.DEBUG && !r.url.startsWith("https://github.com/kgy9948/")) { fail("받을 주소가 올바르지 않습니다."); return }
         if (!act.packageManager.canRequestPackageInstalls()) { st = St.Allow; redraw(); return }
-        st = St.Loading; part = 0f; thread(isDaemon = true, name = "update-get") {
+        AfterUpdate.ask(act); st = St.Loading; part = 0f; thread(isDaemon = true, name = "update-get") {
             try {
                 val dir = File(app.cacheDir, "update").apply { mkdirs() }; val f = File(dir, "JustStack.apk"); val c = open(r.url)
                 try { if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}"); val all = if (r.size > 0) r.size else c.contentLengthLong; if (all > 200L shl 20) throw IOException("size"); var n = 0L; c.inputStream.use { i -> f.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; o.write(b, 0, k); n += k; if (n > 200L shl 20) throw IOException("size"); if (all > 0) { part = n / all.toFloat(); redraw() } } } }; if (all > 0 && n != all) throw IOException("size $n / $all") } finally { c.disconnect() }
@@ -81,7 +81,7 @@ object Update {
         st = St.Installing; redraw(); val pi = app.packageManager.packageInstaller; val p = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(app.packageName); setSize(f.length()) }; val id = pi.createSession(p)
         pi.openSession(id).use { s -> s.openWrite("app", 0, f.length()).use { o -> f.inputStream().use { it.copyTo(o) }; s.fsync(o) }; val name = app.packageName + ".INSTALL"; val rc = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { done(i); if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) != PackageInstaller.STATUS_PENDING_USER_ACTION) runCatching { app.unregisterReceiver(this) } } }
             if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(rc, IntentFilter(name), Context.RECEIVER_NOT_EXPORTED) else @Suppress("UnspecifiedRegisterReceiverFlag") app.registerReceiver(rc, IntentFilter(name))
-            s.commit(PendingIntent.getBroadcast(app, id, Intent(name).setPackage(app.packageName), PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)).intentSender) }
+            AfterUpdate.mark(app); s.commit(PendingIntent.getBroadcast(app, id, Intent(name).setPackage(app.packageName), PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)).intentSender) }
     }
     private fun done(i: Intent) {
         when (val s = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {

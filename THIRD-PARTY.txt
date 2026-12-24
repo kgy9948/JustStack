@@ -1,4 +1,4 @@
-StackNow for Windows uses SharpDX 4.2.0 (http://sharpdx.org)
+JustStack for Windows uses SharpDX 4.2.0 (http://sharpdx.org)
 
 Copyright (c) 2010-2014 SharpDX - Alexandre Mutel
 

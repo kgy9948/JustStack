@@ -15,7 +15,7 @@ namespace StackNow
         [STAThread]
         static int Main(string[] args)
         {
-            Kit.Meta = new AppMeta { Name = "StackNow", Repo = "kgy9948/StackNow", Brand = Color.FromArgb(0x2F, 0x9E, 0x82), DescKo = "결을 이어 녹이는 낙하 블록 퍼즐", DescEn = "A falling-block puzzle about joining grains", NeedsAdmin = false, ExtraThemes = false, Cli = false, UpdateKo = "기록 · 다시 보기 · 설정은 그대로 남습니다. 하던 판은 저장되지 않으니 끝낸 뒤에 업데이트하세요.", UpdateEn = "Your records, replays and settings stay as they are. A game in progress is not saved, so finish it before updating." };
+            Kit.Meta = new AppMeta { Name = "JustStack", OldNames = new[] { "StackNow" }, Repo = "kgy9948/JustStack", Brand = Color.FromArgb(0xC7, 0x4B, 0x0A), BrandDark = Color.FromArgb(0xEA, 0x6F, 0x2E), DescKo = "결을 이어 녹이는 낙하 블록 퍼즐", DescEn = "A falling-block puzzle about joining grains", NeedsAdmin = false, ExtraThemes = false, Cli = false, UpdateKo = "기록 · 다시 보기 · 설정은 그대로 남습니다. 하던 판은 저장되지 않으니 끝낸 뒤에 업데이트하세요.", UpdateEn = "Your records, replays and settings stay as they are. A game in progress is not saved, so finish it before updating." };
             if (Updater.HandleApplyUpdate(args)) return 0;
             if (args.Length > 0 && args[0] == "--unregister") return 0;
             if (args.Length > 1 && args[0] == "--shot") { Dev.Shot(args); return 0; }
@@ -38,7 +38,7 @@ namespace StackNow
         /// <summary>설정 · 기록을 건드리지 않게 임시 폴더를 씀</summary>
         static void Sandbox(string theme, string lang)
         {
-            string d = Path.Combine(Path.GetTempPath(), "StackNow-dev-" + System.Diagnostics.Process.GetCurrentProcess().Id); Directory.CreateDirectory(d);
+            string d = Path.Combine(Path.GetTempPath(), "JustStack-dev-" + System.Diagnostics.Process.GetCurrentProcess().Id); Directory.CreateDirectory(d);
             typeof(Kit).GetField("_data", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, d); Audio.Silent = true;   // 시험에서는 소리 장치를 열지 않음
             Kit.Set("theme", theme); Kit.Set("lang", lang); Kit.Set("setup.done", true); Kit.Set("update.auto", false); I18n.Init(lang); Application.EnableVisualStyles();
         }
@@ -225,7 +225,7 @@ namespace StackNow
         /// <summary>키 메시지를 보낸 때 → 처리한 때 → 그 화면이 모니터에 나온 때 (활성화하지 않는 창):  --lag 초 파일</summary>
         public static void Lag(string[] a)
         {
-            int sec = int.Parse(a[1]); Sandbox("dark", "ko"); Kit.Set("music", 0.0); Kit.Set("sfx", 0.0); Kit.Set("boot.anim", false); Kit.Set("win.w", 900.0); Kit.Set("win.h", 600.0); var app = new App { Keep = true, Quiet = true, TopMost = true, Text = "StackNow 지연 재기" };
+            int sec = int.Parse(a[1]); Sandbox("dark", "ko"); Kit.Set("music", 0.0); Kit.Set("sfx", 0.0); Kit.Set("boot.anim", false); Kit.Set("win.w", 900.0); Kit.Set("win.h", 600.0); var app = new App { Keep = true, Quiet = true, TopMost = true, Text = "JustStack 지연 재기" };
             var posted = new long[4096]; int n = 0, seen = 0; var wait = new System.Collections.Generic.List<int>(); var ids = new System.Collections.Generic.Dictionary<int, int[]>(); var handle = new System.Collections.Generic.List<double>(); var present = new System.Collections.Generic.List<double>(); var show = new System.Collections.Generic.List<double>(); var q = new System.Collections.Generic.Queue<int>();
             app.Shown += (s, e) =>
             {

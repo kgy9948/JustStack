@@ -1,9 +1,11 @@
-# StackNow
+# JustStack
+
+(옛 이름: StackNow · formerly StackNow)
 
 **결을 이어 녹이는 낙하 블록 퍼즐 — Windows · Android. 전용 조각 · 전용 규칙 · 전용 기믹.**
 **A falling-block puzzle about joining and melting grain — for Windows and Android, with its own pieces, rules and tricks.**
 
-**[🌐 웹사이트 · Website](https://kgy9948.github.io/StackNow/)** · [다운로드 · Download](../../releases/latest)
+**[🌐 웹사이트 · Website](https://kgy9948.github.io/JustStack/)** · [다운로드 · Download](../../releases/latest)
 
 줄만 지우는 게임이 아닙니다. 조각마다 **물결 · 나뭇결 · 돌결**이 있고, 같은 결을 열두 칸 넘게 이으면 '덩이'가 됩니다. 줄 하나로 덩이를 건드리면 덩이가 통째로 녹고, 위의 칸이 빈칸까지 메우며 내려앉아 저절로 또 지워집니다.
 
@@ -67,17 +69,17 @@
 | 키를 누른 뒤 화면을 내보내기까지 (중앙값) | 4.7 ms | 1.0 ms |
 | 키를 누른 뒤 모니터에 나오기까지 (중앙값 · 95%) | 31.2 · 34.4 ms | 18.4 · 21.6 ms |
 
-약 115번씩 잰 값입니다. `StackNow.exe --lag 8 결과.txt` 로 다시 잴 수 있습니다(작은 창이 잠깐 뜹니다). 그리기 자체는 한 화면에 0.4 ms 안팎, 메모리는 PC 약 80 MB · Android 약 48 MB(에뮬레이터)입니다.
+약 115번씩 잰 값입니다. `JustStack.exe --lag 8 결과.txt` 로 다시 잴 수 있습니다(작은 창이 잠깐 뜹니다). 그리기 자체는 한 화면에 0.4 ms 안팎, 메모리는 PC 약 80 MB · Android 약 48 MB(에뮬레이터)입니다.
 
 ## 빌드
-- Windows: .NET SDK 8 이상 → `dotnet build StackNow.csproj -c Release` (.NET Framework 4.8, Windows 10 · 11 에 기본 포함)
+- Windows: .NET SDK 8 이상 → `dotnet build JustStack.csproj -c Release` (.NET Framework 4.8, Windows 10 · 11 에 기본 포함)
 - 규칙 시험: `sh tests/run.sh`
 - Android: `cd android && ./gradlew assembleRelease` (JDK 17 이상 · Android SDK 35). 배포 키(`android/signing/`)는 저장소에 없고, 없으면 debug 키로 서명
 - 폰 엔진은 `testDebugUnitTest` 가 PC 엔진의 다시 보기 96개를 재생해 끝 상태까지 같은지, 네트워크 대전에서 양쪽 판이 같은지 확인합니다
 
 ---
 
-StackNow isn't only about clearing lines. Every piece is **wave, wood or stone** grain, and twelve or more connected cells of one grain form a bond. Clear any line that crosses a bond and the whole bond melts; the cells above settle into the gaps and clear again by themselves.
+JustStack isn't only about clearing lines. Every piece is **wave, wood or stone** grain, and twelve or more connected cells of one grain form a bond. Clear any line that crosses a bond and the whole bond melts; the cells above settle into the gaps and clear again by themselves.
 
 **Rules of its own**: a 12×22 board; twelve pieces of two to five cells that add up to exactly four rows per bag; bonds and echoes; three grain skills (Tilt, Root, Crush); held pieces that age into omni grain; extra hold slots; and a rift that splits the board every 36 pieces.
 

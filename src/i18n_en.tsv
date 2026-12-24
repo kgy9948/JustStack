@@ -1,4 +1,4 @@
-# StackNow English table
+# JustStack English table
 울림 {0}	Echo {0}
 {0}줄 한꺼번에	{0} lines at once
 덩이 녹음 +{0}칸	Bond melted +{0} cells
@@ -220,7 +220,7 @@ F11 또는 Alt+Enter	F11 or Alt+Enter
 프레임 표시	Show frame rate
 효과음	Sound effects
 음악	Music
-효과음과 음악은 모두 StackNow 가 그 자리에서 만들어 냅니다. 음악은 정해진 곡이 아니라 곡마다 정한 음계 위에서 스스로 이어 가는 가락이고, 판이 높아지면 촘촘해집니다.	StackNow generates all sounds and music as you play. The music isn't a fixed track but a melody that keeps inventing itself on a scale of its own, and it gets busier as the stack rises.
+효과음과 음악은 모두 JustStack 이 그 자리에서 만들어 냅니다. 음악은 정해진 곡이 아니라 곡마다 정한 음계 위에서 스스로 이어 가는 가락이고, 판이 높아지면 촘촘해집니다.	JustStack generates all sounds and music as you play. The music isn't a fixed track but a melody that keeps inventing itself on a scale of its own, and it gets busier as the stack rises.
 소리 장치를 찾지 못했습니다	No sound device found
 새 버전 자동 확인	Check for new versions
 끝낼 때 새 버전 설치	Install new versions on exit
@@ -235,7 +235,7 @@ F11 또는 Alt+Enter	F11 or Alt+Enter
 자동은 Windows 설정을 따라갑니다. 모두 설정에서 언제든 바꿀 수 있습니다.	Auto follows Windows. You can change all of this later in Settings.
 옆으로 움직이는 빠르기	Sideways speed
 느긋하게	Relaxed
-StackNow 는 결을 잇는 게임입니다. 같은 결을 열두 칸 이어 덩이를 만들고, 줄로 그 덩이를 건드려 녹이세요. 처음이라면 '배우기'부터 — 열 판이면 모든 규칙을 익힙니다.	StackNow is about joining grains. Join twelve cells of the same grain into a bond, then touch it with a cleared line to melt it. New here? Start with Learn: ten short boards cover every rule.
+JustStack 은 결을 잇는 게임입니다. 같은 결을 열두 칸 이어 덩이를 만들고, 줄로 그 덩이를 건드려 녹이세요. 처음이라면 '배우기'부터 — 열 판이면 모든 규칙을 익힙니다.	JustStack is about joining grains. Join twelve cells of the same grain into a bond, then touch it with a cleared line to melt it. New here? Start with Learn: ten short boards cover every rule.
 배우기부터	Start with Learn
 첫 화면으로	Go to the main screen
 이전	Back
@@ -365,9 +365,9 @@ S · L 모양만	S · L shapes only
 주소로 들어가기	Join by address
 예: 192.168.0.12	e.g. 192.168.0.12
 들어가기	Join
-다른 집 · 다른 네트워크에 있는 사람과는 Tailscale 같은 VPN 으로 묶거나, 방을 만드는 쪽 공유기에서 TCP 47824 를 열어야 합니다. StackNow 는 중계 서버를 두지 않습니다.	To play someone on another network, connect through a VPN such as Tailscale, or open TCP port 47824 on the host's router. StackNow has no relay server.
+다른 집 · 다른 네트워크에 있는 사람과는 Tailscale 같은 VPN 으로 묶거나, 방을 만드는 쪽 공유기에서 TCP 47824 를 열어야 합니다. JustStack 은 중계 서버를 두지 않습니다.	To play someone on another network, connect through a VPN such as Tailscale, or open TCP port 47824 on the host's router. JustStack has no relay server.
 방 만들기	Create a room
-처음이면 Windows 가 방화벽 허용을 물을 수 있습니다. 허용해야 상대가 들어올 수 있습니다.	Windows may ask to allow StackNow through the firewall the first time. Others can only join if you allow it.
+처음이면 Windows 가 방화벽 허용을 물을 수 있습니다. 허용해야 상대가 들어올 수 있습니다.	Windows may ask to allow JustStack through the firewall the first time. Others can only join if you allow it.
 한 PC 에서 둘이	Two players on this PC
 왼쪽은 내 키 설정, 오른쪽은 게임패드 또는 숫자판 (4 6 이동 · 5 천천히 · 0 바로 · 8 회전).	Left: your own keys. Right: gamepad or number pad (4 6 move, 5 soft drop, 0 hard drop, 8 rotate).
 왼쪽은 내 키 설정, 오른쪽은 숫자판 (4 6 이동 · 5 천천히 · 0 바로 · 8 회전). 게임패드를 꽂으면 오른쪽이 씁니다.	Left: your own keys. Right: number pad (4 6 move, 5 soft drop, 0 hard drop, 8 rotate). If you plug in a gamepad, the right player uses it.
@@ -409,7 +409,7 @@ S · L 모양만	S · L shapes only
 오른쪽이 이겼습니다!	Right player wins!
 비겼습니다	It's a draw
 상대가 다시 하자고 합니다 — 받기	Your opponent wants a rematch — accept
-StackNow 가 아니거나 판이 다릅니다	That isn't StackNow, or the versions differ
+JustStack 이 아니거나 판이 다릅니다	That isn't JustStack, or the versions differ
 연결이 끊겼습니다	The connection was lost
 상대가 응답하지 않습니다	No answer from that address
 판이 다릅니다	The versions differ
@@ -961,3 +961,5 @@ StackNow 가 아니거나 판이 다릅니다	That isn't StackNow, or the versio
 신호가 너무 많습니다	Too many messages
 없음	None
 방을 찾지 못했습니다. 상대가 방을 열어 두었는지, 주소가 맞는지 확인해 주세요	No room found. Check that the other player has a room open and the address is right
+업데이트한 뒤 다시 켜기	Reopen after updating
+끄면 새 버전으로 바꾸기만 하고 다시 켜지 않음	When off, it installs the new version and stays closed

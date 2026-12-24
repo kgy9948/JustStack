@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0 (2026-12-25) — 새 이름 JustStack · New name: JustStack
+- **StackNow 의 이름이 JustStack 으로 바뀌었습니다.** 설정과 기록은 그대로 이어집니다. 옛 명령 `stacknow` 도 계속 쓸 수 있습니다
+- 아이콘 · 시작 애니메이션 · 강조 색을 새로 만들었습니다
+- **업데이트한 뒤 다시 켜기** (설정): 업데이트가 끝나면 쓰던 상태로 다시 켤지 고릅니다 (Windows · Android)
+- 코인 · 산 물건 · 기록 · 다시 보기는 그대로 이어집니다. 옛 이름의 판과도 규칙이 같으면 함께 둘 수 있습니다
+- 기본 테마의 강조 색이 주황으로 바뀌어, 경고 색은 헷갈리지 않게 조금 더 붉은 분홍으로 바꿨습니다
+
+---
+- **StackNow is now JustStack.** Your settings and history carry over, and the old `stacknow` command keeps working
+- New icon, start animation and accent colour
+- **Reopen after an update** (Settings): choose whether the game comes back the way it was (Windows and Android)
+- Coins, items, records and replays carry over, and you can still play with someone on the old name if the rules match
+- The default themes now use an orange accent, so the warning colour moved to a pinker red to stay distinct
+
 ## 1.4.1 (2026-12-24) — Windows 도 함께: 어시스트 · 넓어진 상점 · 잡음 없는 음악 · Now on Windows too: assist, the bigger shop, clean music
 1.4.0 베타(Android)에서 먼저 보인 것을 Windows 에도 넣고, 두 판을 같은 번호로 맞췄습니다.
 - **어시스트 (Windows)**: 마우스나 터치 화면으로 판을 가리키면 지금 조각이 그곳에 가장 잘 맞는 자리가 보이고, 클릭하면 들어갑니다. 휠은 다른 자리, 가운데 단추는 돌리기, 오른쪽 단추는 홀드입니다. 처음에는 꺼져 있고 모드 화면에서 켭니다. 기록은 손으로 둔 판과 따로 남습니다

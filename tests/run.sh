@@ -3,4 +3,4 @@
 cd "$(dirname "$0")/.."
 OUT="${SN_OUT:-$TEMP/sn_t}"
 [ -n "$SN_NOBUILD" ] || { dotnet build tests -c Release -nologo -v q -o "$OUT" | grep -E "error" && exit 1; }
-"$OUT/StackNow.Tests.exe" "$@"
+"$OUT/JustStack.Tests.exe" "$@"

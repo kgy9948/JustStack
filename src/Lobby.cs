@@ -35,7 +35,7 @@ namespace StackNow
             if (n == 0) { G.Round(x, y, w, 90, 12, Gfx.A(K.Panel, 0.6f)); G.TextFit(T("찾는 중") + new string('.', 1 + (int)(_t * 2) % 3), x + w / 2, y + 34, 16, w - 30, K.Text, Al.Center, 600); G.TextFit(T("상대가 '방 만들기'를 누르면 여기에 나옵니다"), x + w / 2, y + 60, 12.5f, w - 30, K.Sub, Al.Center); y += 98; }
             y += 14; G.Text(T("주소로 들어가기"), x, y, 17, K.Text, Al.Left, 700); y += 20; bool go = U.TextBox("addr", x, y, w - 132, 44, ref _addr, "예: 192.168.0.12", 60); if (U.Button("join", x + w - 122, y, 122, 44, "들어가기", 0, 15)) go = true;
             if (go && !busy) { Kit.Set("net.last", _addr); Join(_addr); }
-            y += 60; if (_msg != null) G.TextFit(T(_msg), x, y, 14, w, busy ? K.Accent : K.Bad, Al.Left, 600); y += 26; G.Para(T("다른 집 · 다른 네트워크에 있는 사람과는 Tailscale 같은 VPN 으로 묶거나, 방을 만드는 쪽 공유기에서 TCP 47824 를 열어야 합니다. StackNow 는 중계 서버를 두지 않습니다."), x, y, w, 12.5f, K.Sub);
+            y += 60; if (_msg != null) G.TextFit(T(_msg), x, y, 14, w, busy ? K.Accent : K.Bad, Al.Left, 600); y += 26; G.Para(T("다른 집 · 다른 네트워크에 있는 사람과는 Tailscale 같은 VPN 으로 묶거나, 방을 만드는 쪽 공유기에서 TCP 47824 를 열어야 합니다. JustStack 은 중계 서버를 두지 않습니다."), x, y, w, 12.5f, K.Sub);
 
             // 오른쪽: 방 만들기 · 둘이서
             float cy = 100;

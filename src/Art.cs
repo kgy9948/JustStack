@@ -26,14 +26,14 @@ namespace StackNow
         }
         public static readonly Skin DarkSkin = new Skin
         {
-            Dark = true, Bg = Gfx.Hex(0x14171B), Panel = Gfx.Hex(0x1D2126), Panel2 = Gfx.Hex(0x282D34), Edge = Gfx.Hex(0x363C45), Text = Gfx.Hex(0xEFEDE6), Sub = Gfx.Hex(0x9AA1AB), Accent = Gfx.Hex(0x4FBF9F), OnAccent = Gfx.Hex(0x0E1513),
-            Tray = Gfx.Hex(0x0F1215), Grid = Gfx.Hex(0x1B1F24), Bad = Gfx.Hex(0xEE6C5D), Good = Gfx.Hex(0x7FCB6B),
+            Dark = true, Bg = Gfx.Hex(0x14171B), Panel = Gfx.Hex(0x1D2126), Panel2 = Gfx.Hex(0x282D34), Edge = Gfx.Hex(0x363C45), Text = Gfx.Hex(0xEFEDE6), Sub = Gfx.Hex(0x9AA1AB), Accent = Gfx.Hex(0xEA6F2E), OnAccent = Gfx.Hex(0x101114),
+            Tray = Gfx.Hex(0x0F1215), Grid = Gfx.Hex(0x1B1F24), Bad = Gfx.Hex(0xEE5478), Good = Gfx.Hex(0x7FCB6B),
             Grain = new[] { Gfx.Hex(0), Gfx.Hex(0x3BA7D9), Gfx.Hex(0xE79A3C), Gfx.Hex(0xA98BE0), Gfx.Hex(0xF3EAD3), Gfx.Hex(0x6F7780) },
         };
         public static readonly Skin LightSkin = new Skin
         {
-            Dark = false, Bg = Gfx.Hex(0xF3F0E9), Panel = Gfx.Hex(0xFFFDF8), Panel2 = Gfx.Hex(0xE9E4D9), Edge = Gfx.Hex(0xD3CCBD), Text = Gfx.Hex(0x23272B), Sub = Gfx.Hex(0x6B6F73), Accent = Gfx.Hex(0x1F8A6D), OnAccent = Gfx.Hex(0xFFFFFF),
-            Tray = Gfx.Hex(0xE4DFD3), Grid = Gfx.Hex(0xDAD4C6), Bad = Gfx.Hex(0xC9402F), Good = Gfx.Hex(0x3F8F36),
+            Dark = false, Bg = Gfx.Hex(0xF3F0E9), Panel = Gfx.Hex(0xFFFDF8), Panel2 = Gfx.Hex(0xE9E4D9), Edge = Gfx.Hex(0xD3CCBD), Text = Gfx.Hex(0x23272B), Sub = Gfx.Hex(0x6B6F73), Accent = Gfx.Hex(0xC74B0A), OnAccent = Gfx.Hex(0xFFFFFF),
+            Tray = Gfx.Hex(0xE4DFD3), Grid = Gfx.Hex(0xDAD4C6), Bad = Gfx.Hex(0xBE2350), Good = Gfx.Hex(0x3F8F36),
             Grain = new[] { Gfx.Hex(0), Gfx.Hex(0x2487BD), Gfx.Hex(0xD07F1C), Gfx.Hex(0x8464C8), Gfx.Hex(0x3D444C), Gfx.Hex(0x9A968C) },
         };
     }

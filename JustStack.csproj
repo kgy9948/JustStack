@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    StackNow : 결을 잇는 낙하 블록 퍼즐
+    JustStack : 결을 잇는 낙하 블록 퍼즐
     .NET Framework 4.8 (Windows 10/11 기본 내장) + Direct2D (SharpDX, MIT).  빌드: dotnet build -c Release
     규칙은 src\Core (화면과 무관), 자동 시험은 tests\run.sh
   -->
@@ -10,15 +10,15 @@
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyName>StackNow</AssemblyName>
+    <AssemblyName>JustStack</AssemblyName>
     <RootNamespace>StackNow</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>1.4.1</Version>
-    <Product>StackNow</Product>
+    <Version>1.5.0</Version>
+    <Product>JustStack</Product>
     <Company>NAMU.LABS</Company>
-    <AssemblyTitle>StackNow</AssemblyTitle>
+    <AssemblyTitle>JustStack</AssemblyTitle>
     <Description>Falling-block puzzle about joining grains</Description>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
