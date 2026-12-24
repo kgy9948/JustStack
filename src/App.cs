@@ -161,6 +161,7 @@ namespace StackNow
                 case 0x112: if (((int)m.WParam & 0xFFF0) == 0xF100) return; break;            // Alt 로 창 메뉴 열지 않기
                 case 0x14: m.Result = (IntPtr)1; return;
                 case 0x0F: if (G != null) { ValidateRect(Handle, IntPtr.Zero); if (_sizing) Frame(); return; } break;
+                case 0x2CC: m.Result = (IntPtr)0x10009; return;                    // 터치로 꾹 누르기가 오른쪽 클릭(홀드)이 되거나 튕기기 동작이 끼어들지 않게
                 case 0x03: _vb?.Moved(); break;
                 case 0x231: _sizing = true; SetTimer(Handle, (IntPtr)7, 15, IntPtr.Zero); break; case 0x232: _sizing = false; KillTimer(Handle, (IntPtr)7); break; case 0x113: if ((int)m.WParam == 7) { Frame(); return; } break;
                 case 0x05: _min = (int)m.WParam == 1; if (G != null && !_min) { _resize = true; if (_sizing) { base.WndProc(ref m); Frame(); return; } } break;
