@@ -18,12 +18,12 @@ namespace StackNow
         public static void Migrate() { foreach (var p in new[] { new[] { "arr", "mv" }, new[] { "soft", "sdf" } }) { double ms = Kit.GetNum(p[0], -1); if (ms < 0) continue; if (Kit.GetNum(p[1], -1) < 0) Kit.Set(p[1], ms == 0 ? 0 : Math.Min(MaxSpeed, Math.Round(1000 / ms, 1))); Kit.Set(p[0], null); } }
         public static int Hund(double v) => (int)Math.Round(v * 100);
         public static void Speeds(Config c) { c.Das100 = Hund(Das); c.Move100 = Hund(Move); c.Soft100 = Hund(Soft); }
-        public static float Shake => (float)Kit.GetNum("shake", 60) / 100; public static bool Calm => Kit.GetBool("calm", false); public static bool Patterns => Kit.GetBool("patterns", false);
+        public static float Shake => (float)Kit.GetNum("shake", 60) / 100; public static bool Assist => Kit.GetBool("assist", false); public static int AssistCount => (int)Math.Max(0, Math.Min(5, Kit.GetNum("assist.n", 3))); public static bool Calm => Kit.GetBool("calm", false); public static bool Patterns => Kit.GetBool("patterns", false);
         public static bool Ghost => Kit.GetBool("ghost", true); public static bool Smooth => Kit.GetBool("smooth", true); public static bool AutoPause => Kit.GetBool("autopause", true); public static bool Fps => Kit.GetBool("fps", false);
         public static float Sfx => (float)Kit.GetNum("sfx", 80) / 100; public static float Music => (float)Kit.GetNum("music", 45) / 100; public static int Previews => (int)Kit.GetNum("previews", 5);
         /// <summary>자주 읽는 값은 게임 중에 설정 파일을 다시 보지 않게 한 번만 읽어 둠</summary>
-        public static bool cGhost = true, cSmooth = true, cCalm, cPatterns; public static float cShake = 0.6f;
-        public static void Cache() { cGhost = Ghost; cSmooth = Smooth; cCalm = Calm; cPatterns = Patterns; cShake = Calm ? 0 : Shake; }
+        public static bool cGhost = true, cSmooth = true, cCalm, cPatterns; public static float cShake = 0.6f; public static bool cAssist; public static int cAssistN = 3;
+        public static void Cache() { cGhost = Ghost; cSmooth = Smooth; cCalm = Calm; cPatterns = Patterns; cShake = Calm ? 0 : Shake; cAssist = Assist; cAssistN = AssistCount; }
     }
 
     public sealed class Rec { public double Value; public long Score; public int Lines, Ticks; public DateTime When; public string Replay; }
@@ -98,6 +98,8 @@ namespace StackNow
         public static int Coins { get { double v = MiniJson.Num(Sub("shop"), Catalog.StartCoins, "coins"); return v >= 0 && v <= 9999999 ? (int)v : v > 0 ? 9999999 : 0; } private set => Sub("shop")["coins"] = (double)value; }
         public static bool Owned(Item i) => i.Price == 0 || (i.Price > 0 ? Sub("owned").ContainsKey(i.Id) : i.Need != null ? AchDone(i.Need) : PaidLevel >= i.Level);
         public static bool Buy(Item i) { if (i.Price <= 0 || Owned(i) || Coins < i.Price) return false; Coins -= i.Price; Sub("owned")[i.Id] = DateTime.Now.ToString("s"); CheckAch(); Save(); return true; }
+        /// <summary>묶음 사기: 가지지 않은 것만 깎은 값으로</summary>
+        public static bool Buy(ItemSet b) { var l = b.Items.FindAll(i => !Owned(i)); int p = b.Price(Owned); if (l.Count == 0 || l.Exists(i => i.Price <= 0) || Coins < p) return false; Coins -= p; foreach (var i in l) Sub("owned")[i.Id] = DateTime.Now.ToString("s"); CheckAch(); Save(); return true; }
         public static bool AchDone(string id) => Sub("ach").ContainsKey(id); public static int AchCount => Catalog.Achs.Count(a => AchDone(a.Id));
         public static double Stat(string k)
         {
@@ -129,6 +131,6 @@ namespace StackNow
         static string CfgKey(Mode m, SetKind s) { s = Menu.FamOf(s); return "mode." + m + (s == SetKind.Full ? "" : "." + s); }
         public static void SaveCfg(Config c) { int B(bool b) => b ? 1 : 0; Kit.Set(CfgKey(c.Mode, c.Set), $"w={c.Width};g={B(c.GrainOn)};r={B(c.Rift)};m={B(c.Mirror)};f={B(c.Fade)};o={B(c.Flow)};h={B(c.NoHold)};v={(int)c.Gravity};s={(int)c.Set};n={c.Goal};t={c.Seconds};e={c.Foe};c={B(c.Challenge)}"); }
         /// <summary>조작 느낌 · 미리 보기 · 씨앗을 넣어 시작할 준비</summary>
-        public static Config Ready(Config c) { c = c.Clone(); Opt.Speeds(c); c.Previews = Opt.Previews; c.Seed = (ulong)DateTime.Now.Ticks ^ (ulong)Guid.NewGuid().GetHashCode() << 20; return c; }
+        public static Config Ready(Config c) { c = c.Clone(); c.Assist = false; Opt.Speeds(c); c.Previews = Opt.Previews; c.Seed = (ulong)DateTime.Now.Ticks ^ (ulong)Guid.NewGuid().GetHashCode() << 20; return c; }
     }
 }

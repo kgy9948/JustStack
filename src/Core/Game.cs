@@ -165,6 +165,8 @@ namespace StackNow.Core
         void GameOver() { Phase = Phase.Over; HasPiece = HasPiece && Fits(Cur.Shape, R, X, Y); Emit(Ev.Over); }
         public void GiveUp() { if (Phase < Phase.Over) GameOver(); }
 
+        /// <summary>이 조각이 위로 밀린 횟수 · 저절로 바닥까지 떨어지는 빠르기인가 (자리 찾기)</summary>
+        public int UpKicks => _up; public bool Instant => FallNow() == 0;
         int FallNow()
         {
             switch (Cfg.Gravity)
@@ -258,7 +260,7 @@ namespace StackNow.Core
         {
             if (!HasPiece) return;
             int y = GhostY(); int d = Y - y; if (d > 0) _lastRot = false;
-            Y = y; Emit(Ev.Hard, d); LockPiece();
+            Y = y; Emit(Ev.Hard, d, Cur.Shape * 4 + R, (X + 16) * 64 + y + 16); LockPiece();   // B · C 는 자취 그리기용
         }
 
         void CycleSlot()

@@ -20,18 +20,24 @@ namespace StackNow.Core
     }
     public sealed class Ach { public string Id, Stat, Name, Desc, Group; public double Goal; public int Reward; }
 
+    /// <summary>어울리는 물건 묶음: 가지지 않은 것의 값을 더해 4분의 1 깎음 (5 코인 단위)</summary>
+    public sealed class ItemSet { public string Id, Name, Desc; public string[] Ids; public List<Item> Items => Ids.Select(Catalog.Get).Where(i => i != null).ToList(); public int Price(Func<Item, bool> owned) => Items.Where(i => !owned(i)).Sum(i => i.Price) * 3 / 20 * 5; }
+
     public static class Catalog
     {
-        public const int StartCoins = 300, PuzzleCoins = 15, LessonCoins = 10; public static readonly string[] Kinds = { "block", "theme", "bgm", "sfx", "ghost", "fx" };
-        public static readonly List<Item> Items = new List<Item>(); public static readonly List<Ach> Achs = new List<Ach>();
+        public const int StartCoins = 300, PuzzleCoins = 15, LessonCoins = 10; public static readonly string[] Kinds = { "block", "theme", "back", "frame", "bgm", "sfx", "ghost", "fx", "drop", "num", "title" };
+        /// <summary>화면 모습을 정하는 종류 (Skin 이 하나로 합침)</summary>
+        public static readonly string[] Look = { "theme", "block", "ghost", "fx", "frame", "drop", "num", "back" };
+        public static readonly List<Item> Items = new List<Item>(); public static readonly List<Ach> Achs = new List<Ach>(); public static readonly List<ItemSet> Sets = new List<ItemSet>();
         public static void Load(string text)
         {
-            Items.Clear(); Achs.Clear();
+            Items.Clear(); Achs.Clear(); Sets.Clear();
             foreach (var raw in text.Split('\n'))
             {
                 var l = raw.TrimEnd('\r'); if (l.Length == 0 || l[0] == '#') continue; var f = l.Split('\t');
                 if (f[0] == "ach") { Achs.Add(new Ach { Id = f[1], Stat = f[2], Goal = double.Parse(f[3], CultureInfo.InvariantCulture), Reward = int.Parse(f[4]), Name = f[5], Desc = f[6], Group = f[7] }); continue; }
-                if (f[0] != "item") continue;   // set(묶음)은 아직 Android 에만
+                if (f[0] == "set") { Sets.Add(new ItemSet { Id = f[1], Name = f[2], Desc = f[3], Ids = f[4].Split(',') }); continue; }
+                if (f[0] != "item" || f[2] == "pad") continue;   // pad = 화면 단추 (Android 에만). 모르는 줄은 건너뜀
                 var it = new Item { Id = f[1], Kind = f[2], Price = int.Parse(f[3]), Name = f[4], Desc = f[5] }; if (f.Length > 6) foreach (var p in f[6].Split(';')) { int e = p.IndexOf('='); if (e > 0) it.P[p.Substring(0, e)] = p.Substring(e + 1); }
                 Items.Add(it);
             }

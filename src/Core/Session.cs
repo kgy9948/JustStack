@@ -30,6 +30,8 @@ namespace StackNow.Core
         public void Press(Act a) { if (Ended) return; Rec((int)a | 0x80); Me.Press(a); }
         public void Release(Act a) { if (Ended) return; Rec((int)a); Me.Release(a); }
 
+        public void Tap(Act a) { Press(a); Release(a); }
+
         /// <summary>입력 하나가 기록될 때마다 (네트워크 대전에서 상대에게 보냄)</summary>
         public Action<Key3> OnInput;
         void Rec(int code, int arg = 0) { var k = new Key3 { Tick = Me.Tick, Code = (byte)code, Arg = (ushort)arg }; if (Recording) Log.Add(k); OnInput?.Invoke(k); }
@@ -64,7 +66,7 @@ namespace StackNow.Core
     /// <summary>다시 보기 파일: 설정 · 입력 기록 · 결과(맞는지 확인용). gzip</summary>
     public sealed class Replay
     {
-        const int Ver = 2;
+        const int Ver = 3;   // 3 = 어시스트로 둔 판. 손으로 둔 판은 1.2 · 1.3 도 열 수 있게 2 로 씀
         public Config Cfg; public List<Key3> Log; public DateTime When; public long Score; public int Lines, Ticks; public ulong Hash; public int Winner;
 
         public static Replay From(Session s) => new Replay { Cfg = s.Start.Clone(), Log = new List<Key3>(s.Log), When = DateTime.Now, Score = s.Me.Score, Lines = s.Me.Lines, Ticks = s.Me.Tick, Hash = s.Me.Hash(), Winner = s.Winner };
@@ -73,9 +75,9 @@ namespace StackNow.Core
         {
             using (var f = File.Create(path)) using (var z = new GZipStream(f, CompressionLevel.Optimal)) using (var w = new BinaryWriter(z))
             {
-                w.Write("SNRP"); w.Write(Ver); var c = Cfg;
+                var c = Cfg; w.Write("SNRP"); w.Write(c.Assist ? 3 : 2);
                 w.Write((int)c.Mode); w.Write(c.Seed); w.Write(c.Width); w.Write(c.GrainOn); w.Write(c.Rift); w.Write(c.Mirror); w.Write(c.Fade); w.Write(c.Flow); w.Write(c.NoHold); w.Write(c.Touch);
-                w.Write((int)c.Gravity); w.Write((int)c.Set); w.Write(c.Previews); w.Write(c.Goal); w.Write(c.Seconds); w.Write(c.Foe); w.Write(c.Index); w.Write(c.Challenge); w.Write(c.Das); w.Write(c.Arr); w.Write(c.SoftArr); w.Write(c.Rule); w.Write(c.Das100); w.Write(c.Move100); w.Write(c.Soft100);
+                w.Write((int)c.Gravity); w.Write((int)c.Set); w.Write(c.Previews); w.Write(c.Goal); w.Write(c.Seconds); w.Write(c.Foe); w.Write(c.Index); w.Write(c.Challenge); w.Write(c.Das); w.Write(c.Arr); w.Write(c.SoftArr); w.Write(c.Rule); w.Write(c.Das100); w.Write(c.Move100); w.Write(c.Soft100); if (c.Assist) w.Write(1);
                 w.Write(When.ToBinary()); w.Write(Score); w.Write(Lines); w.Write(Ticks); w.Write(Hash); w.Write(Winner); w.Write(Log.Count);
                 int t = 0; foreach (var k in Log) { int d = k.Tick - t; t = k.Tick; while (d >= 0x80) { w.Write((byte)(d | 0x80)); d >>= 7; } w.Write((byte)d); w.Write(k.Code); if ((k.Code & 0xE0) == 0x20) w.Write(k.Arg); }
             }
@@ -87,7 +89,7 @@ namespace StackNow.Core
                 int ver = 0; if (r.ReadString() != "SNRP" || (ver = r.ReadInt32()) < 1 || ver > Ver) throw new InvalidDataException("StackNow replay");
                 var c = new Config();
                 c.Mode = (Mode)r.ReadInt32(); c.Seed = r.ReadUInt64(); c.Width = r.ReadInt32(); c.GrainOn = r.ReadBoolean(); c.Rift = r.ReadBoolean(); c.Mirror = r.ReadBoolean(); c.Fade = r.ReadBoolean(); c.Flow = r.ReadBoolean(); c.NoHold = r.ReadBoolean(); c.Touch = r.ReadBoolean();
-                c.Gravity = (GravityKind)r.ReadInt32(); c.Set = (SetKind)r.ReadInt32(); c.Previews = r.ReadInt32(); c.Goal = r.ReadInt32(); c.Seconds = r.ReadInt32(); c.Foe = r.ReadInt32(); c.Index = r.ReadInt32(); c.Challenge = r.ReadBoolean(); c.Das = r.ReadInt32(); c.Arr = r.ReadInt32(); c.SoftArr = r.ReadInt32(); c.Rule = 1; if (ver >= 2) { c.Rule = r.ReadInt32(); c.Das100 = r.ReadInt32(); c.Move100 = r.ReadInt32(); c.Soft100 = r.ReadInt32(); }
+                c.Gravity = (GravityKind)r.ReadInt32(); c.Set = (SetKind)r.ReadInt32(); c.Previews = r.ReadInt32(); c.Goal = r.ReadInt32(); c.Seconds = r.ReadInt32(); c.Foe = r.ReadInt32(); c.Index = r.ReadInt32(); c.Challenge = r.ReadBoolean(); c.Das = r.ReadInt32(); c.Arr = r.ReadInt32(); c.SoftArr = r.ReadInt32(); c.Rule = 1; if (ver >= 2) { c.Rule = r.ReadInt32(); c.Das100 = r.ReadInt32(); c.Move100 = r.ReadInt32(); c.Soft100 = r.ReadInt32(); } if (ver >= 3) c.Assist = (r.ReadInt32() & 1) != 0;
                 if (c.Width < 4 || c.Width > 16) throw new InvalidDataException("StackNow replay");
                 var p = new Replay { Cfg = c, When = DateTime.FromBinary(r.ReadInt64()), Score = r.ReadInt64(), Lines = r.ReadInt32(), Ticks = r.ReadInt32(), Hash = r.ReadUInt64(), Winner = r.ReadInt32() };
                 int n = r.ReadInt32(); p.Log = new List<Key3>(headOnly ? 0 : Math.Min(n, 1 << 20)); if (headOnly) return p;

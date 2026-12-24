@@ -7,15 +7,21 @@ using C4 = SharpDX.Mathematics.Interop.RawColor4;
 
 namespace StackNow
 {
+    /// <summary>어시스트가 보여 줄 자리: 추천 여럿 · 고른 하나</summary>
+    public sealed class Marks { public List<Place> Some; public Place One; }
+
     public sealed class BoardView
     {
+        sealed class Falling { public int[] Col, From, To; public int Grain; public float T; } readonly List<Falling> _falls = new List<Falling>(); int _lastGrain = 1; public Marks Marks;
         struct Bit { public float X, Y, Vx, Vy, T, Life, S; public Grain G; public bool Melt; }
         struct Pop { public string S; public float T, X, Y, Size; public C4 C; public int Slot; }
         readonly List<Bit> _bits = new List<Bit>(512); readonly List<Pop> _pops = new List<Pop>(); public Game G; public bool Mute, Small, Replay;
         public float X, Y, Cell, Bw, Bh; float _gap, _shake, _tilt, _fallT = 9, _flash, _warn, _mirror; int _goneAt; float[] _off = new float[0]; public float Time; float _dangerA; public Action<Event> OnEvent;
 
         public BoardView(Game g) { G = g; _goneAt = g.Gone.Count; }
-        public void SetGame(Game g) { G = g; _goneAt = g.Gone.Count; _fallT = 9; }
+        public void SetGame(Game g) { G = g; _goneAt = g.Gone.Count; _fallT = 9; _falls.Clear(); }
+        /// <summary>화면 좌표 → 칸 단위 (왼쪽 아래가 0,0)</summary>
+        public double CellX(float mx) => (mx - X) / Cell; public double CellY(float my) => (Y - my) / Cell;
         static string T(string s) => I18n.T(s);
 
         /// <summary>자리 잡기: 가운데 x · 바닥 y · 칸 크기 (화소에 맞춤)</summary>
@@ -33,7 +39,7 @@ namespace StackNow
                 switch (e.T)
                 {
                     case Ev.Move: S(Snd.Move); break; case Ev.Rotate: S(Snd.Rotate); break; case Ev.Land: S(Snd.Land); break; case Ev.Lock: S(Snd.Lock); break; case Ev.Hold: S(Snd.Hold); break; case Ev.Slot: S(Snd.Focus); break; case Ev.Deny: S(Snd.Deny); break;
-                    case Ev.Hard: S(Snd.Drop); _shake = Math.Min(1, 0.25f + e.A * 0.03f); break;
+                    case Ev.Hard: S(Snd.Drop); if (k.Drop > 0 && !Opt.cCalm && !Small && e.A > 1) Trail(e); _shake = Math.Min(1, 0.25f + e.A * 0.03f); break;
                     case Ev.Wave:
                         if (_goneAt > G.Gone.Count) _goneAt = 0;
                         for (; _goneAt < G.Gone.Count; _goneAt++)
@@ -59,6 +65,17 @@ namespace StackNow
             G.Events.Clear();
         }
         static readonly Random _r = new Random();
+        /// <summary>떨어진 길: 열마다 조각의 맨 위에서 맨 아래까지</summary>
+        void Trail(Event e)
+        {
+            var cs = Spec.Cells[e.B >> 2][e.B & 3]; int x0 = (e.C >> 6) - 16, gy = (e.C & 63) - 16; if (_falls.Count > 3) _falls.RemoveAt(0); var xs = new List<int>(); foreach (var p in cs) if (!xs.Contains(p.X)) xs.Add(p.X); int gr = _lastGrain; foreach (var p in cs) { int i = (gy + p.Y) * G.W + x0 + p.X; if (gy + p.Y >= 0 && i >= 0 && i < G.G.Length && G.G[i] >= 1 && G.G[i] <= 4) { gr = G.G[i]; break; } }
+            var f = new Falling { Col = new int[xs.Count], From = new int[xs.Count], To = new int[xs.Count], Grain = gr }; for (int i = 0; i < xs.Count; i++) { int hi = -9, lo = 9; foreach (var p in cs) if (p.X == xs[i]) { hi = Math.Max(hi, p.Y); lo = Math.Min(lo, p.Y); } f.Col[i] = x0 + xs[i]; f.From[i] = Math.Min(Spec.Visible - 1, gy + e.A + hi); f.To[i] = gy + lo; } _falls.Add(f);
+        }
+        /// <summary>어시스트가 고른 자리 하나. 파고들기를 준비했으면 실제로 멈출 깊이로</summary>
+        void DrawPlace(Gfx g, Skin k, Tiles t, Place p, float fill, float al, int top)
+        {
+            int w = G.W, sink = G.CrushArmed ? Math.Min(Spec.CrushDepth, p.Cells[0] / w) : 0; foreach (int c in p.Cells) { int x = c % w, y = c / w - sink; if (y >= top) continue; int m = 0; if (x > 0 && p.Has(c - 1)) m = 1; if (x < w - 1 && p.Has(c + 1)) m |= 2; if (p.Has(c + w)) m |= 4; if (p.Has(c - w)) m |= 8; t.Ghost(g, k, Cx(x), Cy(y), Cell, G.Cur.Grain, m, fill, al); }
+        }
 
         public void Draw(App a, float dt)
         {
@@ -70,7 +87,7 @@ namespace StackNow
             for (int p = 0; p < 2; p++) { float x0 = Cx(p * W / 2), w2 = c * W / 2; g.Rect(x0, top, w2, Bh, k.Tray); }
             for (int x = 1; x < W; x += 2) g.Rect(Cx(x), top, c, Bh, k.Grid);
             if (!Small) for (int y = 4; y < Spec.Visible; y += 4) { g.Rect(Cx(0) - wall - 5, Cy(y - 1) - 0.5f, 4, 1, k.Sub); }
-            var rim = Gfx.Mix(k.Edge, k.Bad, G.RiftOn ? 0.7f : 0); float lx = Cx(0) - wall, rx = Cx(W - 1) + c; g.Round(lx, top - 6, wall, Bh + 6 + wall, wall / 2, rim); g.Round(rx, top - 6, wall, Bh + 6 + wall, wall / 2, rim); g.Round(lx, Y, Cx(W / 2 - 1) + c - lx + (_gap > 0 ? 0 : 1), wall, wall / 2, rim); g.Round(Cx(W / 2), Y, rx + wall - Cx(W / 2), wall, wall / 2, rim);
+            var rim = Gfx.Mix(k.Edge, k.Bad, G.RiftOn ? 0.7f : 0); float lx = Cx(0) - wall, rx = Cx(W - 1) + c; if (!Small && k.Frame > 0 && _gap <= 0) Deco.Frame(g, k, k.Frame, Cx(0), rx, top, Y, wall, c, rim, _warn, Opt.cCalm ? 0 : Time); else { g.Round(lx, top - 6, wall, Bh + 6 + wall, wall / 2, rim); g.Round(rx, top - 6, wall, Bh + 6 + wall, wall / 2, rim); g.Round(lx, Y, Cx(W / 2 - 1) + c - lx + (_gap > 0 ? 0 : 1), wall, wall / 2, rim); g.Round(Cx(W / 2), Y, rx + wall - Cx(W / 2), wall, wall / 2, rim); }
             // 갈라질 금
             bool warn = !G.RiftOn && G.Cfg.Rift && G.Cfg.GrainOn && G.RiftCount <= Spec.RiftWarn && G.Phase != Phase.Over && W >= 8; _warn += ((warn ? 1 - (G.RiftCount - 1f) / Spec.RiftWarn : 0) - _warn) * Math.Min(1, dt * 8);
             if (_warn > 0.02f || _gap > 0)
@@ -93,7 +110,8 @@ namespace StackNow
             if (G.HasPiece && G.Phase == Phase.Play)
             {
                 var cs = Spec.Cells[G.Cur.Shape][G.R]; int gy = G.GhostY(); int sink = G.CrushArmed ? G.CrushSink() : 0;
-                if (Opt.cGhost || sink > 0 || G.RootArmed)
+                if (Marks != null) { var one = Marks.One; for (int i = 0; i < Marks.Some.Count; i++) if (!Marks.Some[i].Same(one)) DrawPlace(g, k, t, Marks.Some[i], i == 0 ? 0.20f : 0.12f, one != null ? 0.4f : i == 0 ? 1 : 0.75f, hTop); if (one != null) DrawPlace(g, k, t, one, 0.42f, 1, hTop); }
+                else if (Opt.cGhost || sink > 0 || G.RootArmed)
                 {
                     foreach (var p in cs)
                     {
@@ -106,6 +124,8 @@ namespace StackNow
                 foreach (var p in cs) { float sx = Cx(G.X + p.X), sy = Cy(G.Y + p.Y - part); t.Draw(g, sx, sy, c, G.Cur.Grain, Tiles.Near(cs, p), false); if (lk > 0) g.Rect(sx, sy, c, c, new C4(1, 1, 1, lk * 0.32f)); }
                 if (G.RootArmed || G.CrushArmed) { var ac = k.Grain[G.CrushArmed ? 3 : 2]; float r = c * (0.12f + 0.04f * beat); foreach (var p in cs) g.Dot(Cx(G.X + p.X) + c / 2, Cy(G.Y + p.Y - part) + c / 2, r * 1.4f, new C4(1, 1, 1, 0.9f)); foreach (var p in cs) g.Dot(Cx(G.X + p.X) + c / 2, Cy(G.Y + p.Y - part) + c / 2, r, ac); }
             }
+            // ── 떨어진 자취 ──
+            if (G.HasPiece) _lastGrain = (int)G.Cur.Grain; for (int j = _falls.Count - 1; j >= 0; j--) { var f = _falls[j]; f.T += dt / Deco.DropTime; if (f.T >= 1) { _falls.RemoveAt(j); continue; } for (int i = 0; i < f.Col.Length; i++) if (f.From[i] > f.To[i]) Deco.Drop(g, k, k.Drop, Cx(Math.Max(0, Math.Min(W - 1, f.Col[i]))), Cy(f.From[i]), Cy(f.To[i]), c, f.Grain, f.T, f.Col[i] * 7 + i); }
             // ── 사라지는 칸 · 조각 ──
             for (int i = _bits.Count - 1; i >= 0; i--)
             {

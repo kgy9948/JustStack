@@ -38,7 +38,7 @@ namespace StackNow
         }
         public void ApplySkin()
         {
-            string t = Kit.Get("theme", "auto"); Skin = Skin.Make(t == "auto" ? Kit.SystemDark : t == "dark", Shop.Use("theme"), Shop.Use("block"), Shop.Use("ghost"), Shop.Use("fx")); Kit.ApplyTheme();
+            string t = Kit.Get("theme", "auto"); Skin = Skin.Use(t == "auto" ? Kit.SystemDark : t == "dark"); Kit.ApplyTheme();
             if (IsHandleCreated) ImmAssociateContext(Handle, IntPtr.Zero);   // 한글 입력 상태여도 글자 키가 입력기로 가지 않고 바로 옴
             int dark = Skin.Dark ? 1 : 0; if (IsHandleCreated) DwmSetWindowAttribute(Handle, 20, ref dark, 4);
         }
@@ -100,7 +100,7 @@ namespace StackNow
         }
         /// <summary>뒤에 있어도 그대로 돌림 (성능 재기)</summary>
         /// <summary>한 화면을 내보낸 뒤 (시험)</summary>
-        public Action AfterFrame; public Action<long> OnKey;
+        public Action AfterFrame; public Action<long> OnKey; 
         public bool Keep; public string Note() => Cur is PlayScreen p ? $"tick {p.S.Me.Tick} pieces {p.S.Me.Pieces} ended {p.S.Ended}" : "";
 
         /// <summary>앞 창의 초점을 뺏지 않고 뜸 (시험)</summary>
@@ -117,12 +117,7 @@ namespace StackNow
             U.K = Skin; U.Dt = dt; Backdrop(dt); U.Begin(); Cur.Draw(dt); Toast.Draw(this, dt); if (U.Cancel) { var c = Cur; U.Cancel = false; c.Back(); } U.End();
             if (_fade > 0.01f) { G.Rect(0, 0, G.W, G.H, Gfx.A(Skin.Bg, _fade)); _fade -= dt * 7; }
         }
-        float _bt; void Backdrop(float dt)
-        {
-            if (!Opt.cCalm) _bt += dt * 0.12f; if (Skin.Back != 0) { Shop.Back(G, Skin, _bt, 0, 0, G.W, G.H); return; }
-            // 나이테: 이 게임의 바탕 무늬
-            float x = G.W * 0.93f, y = G.H * 1.02f; for (int i = 1; i < 17; i++) { float r = i * 46 + (float)Math.Sin(_bt * 3 + i * 0.9f) * 5; G.Ring(x, y, r, Gfx.A(Skin.Edge, Skin.Dark ? 0.34f : 0.5f), i % 4 == 0 ? 2.2f : 1.1f); }
-        }
+        float _bt = 2.5f; void Backdrop(float dt) { if (!Opt.cCalm) _bt += dt; Shop.Back(G, Skin, _bt, 0, 0, G.W, G.H); }
 
         // ═══════════ 게임패드 ═══════════
         void PollPad()
@@ -156,7 +151,7 @@ namespace StackNow
                         Input.PadLast = false; if (!rep && (k == Keys.F11 || (alt && k == Keys.Return))) { SetFull(!_full); return; }
                         if (!rep && k == Keys.F3) { Kit.Set("fps", !Opt.Fps); return; }
                         if (U.TextId != null) { if (k == Keys.Escape) U.TextId = null; else if (k == Keys.V && (ModifierKeys & Keys.Control) != 0) try { foreach (char ch in Clipboard.GetText().Trim()) if (ch >= ' ') U.Chars += ch; } catch (ExternalException) { } return; }
-                        if (Cur == null || (!rep && Cur.RawKey(k)) || (rep && Cur.KeyDown(Keys.None, 0))) return; if (!rep && Cur.KeyDown(k, Now)) return;
+                        if (Cur == null || (!rep && Cur.RawKey(k)) || (rep && Cur.KeyDown(Keys.None, 0))) return; if (!rep && Cur.KeyDown(k, Now)) return; Catch();
                         switch (k) { case Keys.Left: U.NavX = -1; U.KeyMode = true; break; case Keys.Right: U.NavX = 1; U.KeyMode = true; break; case Keys.Up: U.NavY = -1; U.KeyMode = true; break; case Keys.Down: U.NavY = 1; U.KeyMode = true; break; case Keys.Return: case Keys.Space: if (!rep) { if (!U.KeyMode) U.KeyMode = true; U.Accept = true; } break; case Keys.Escape: case Keys.Back: if (!rep) U.Cancel = true; break; case Keys.Tab: U.NavY = 1; U.KeyMode = true; break; }
                         return;
                     }
@@ -174,9 +169,11 @@ namespace StackNow
             base.WndProc(ref m);
         }
         [DllImport("user32.dll")] static extern bool ValidateRect(IntPtr h, IntPtr r); [DllImport("user32.dll")] static extern IntPtr SetTimer(IntPtr h, IntPtr id, uint ms, IntPtr f); [DllImport("user32.dll")] static extern bool KillTimer(IntPtr h, IntPtr id);
+        /// <summary>앞의 누름을 아직 그리지 않았는데 다음 입력이 옴: 먼저 한 번 처리해서 빠른 두 번 누르기 · 끌다 떼기가 하나로 합쳐지지 않게</summary>
+        void Catch(bool up = false) { if (G != null && Cur != null && !_min && (U.Pressed || !up && U.Released || U.Accept || U.NavX != 0 || U.NavY != 0)) Frame(); }
         void Mouse(MouseEventArgs e) { if (G == null) return; float x = e.X / G.S, y = e.Y / G.S; if (Math.Abs(x - U.Mx) + Math.Abs(y - U.My) > 1) U.KeyMode = false; U.Mx = x; U.My = y; }
-        protected override void OnMouseMove(MouseEventArgs e) { Mouse(e); } protected override void OnMouseDown(MouseEventArgs e) { _dirty = true; U.KeyMode = false; Mouse(e); if (e.Button == MouseButtons.Left) { U.Down = U.Pressed = true; } }
-        protected override void OnMouseUp(MouseEventArgs e) { _dirty = true; Mouse(e); if (e.Button == MouseButtons.Left) { U.Down = false; U.Released = true; } } protected override void OnMouseWheel(MouseEventArgs e) { U.Wheel += e.Delta / 120f; }
+        protected override void OnMouseMove(MouseEventArgs e) { Mouse(e); } protected override void OnMouseDown(MouseEventArgs e) { Catch(); _dirty = true; U.KeyMode = false; Mouse(e); if (e.Button == MouseButtons.Left) U.Down = U.Pressed = true; else if (e.Button == MouseButtons.Right) U.Right = true; else if (e.Button == MouseButtons.Middle) U.Middle = true; }
+        protected override void OnMouseUp(MouseEventArgs e) { Catch(true); _dirty = true; Mouse(e); if (e.Button == MouseButtons.Left) { U.Down = false; U.Released = true; } } protected override void OnMouseWheel(MouseEventArgs e) { U.Wheel += e.Delta / 120f; }
         protected override void OnActivated(EventArgs e) { base.OnActivated(e); _focus = true; } protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); _focus = false; Cur?.Blur(); }
         protected override void OnFormClosing(FormClosingEventArgs e)
         {

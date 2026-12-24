@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using NowKit;
+using StackNow.Core;
 using C4 = SharpDX.Mathematics.Interop.RawColor4;
 
 namespace StackNow
@@ -9,7 +10,7 @@ namespace StackNow
     public sealed class Ui
     {
         struct Item { public string Id, Scroll; public float X, Y, W, H; }
-        public Gfx G; public Skin K; public float Mx, My, Wheel; public bool Down, Pressed, Released; public int NavX, NavY; public bool Accept, Cancel;
+        public Gfx G; public Skin K; public float Mx, My, Wheel; public bool Down, Pressed, Released, Right, Middle; public int NavX, NavY; public bool Accept, Cancel;
         public string Focus; string _active, _hot; public bool KeyMode; readonly List<Item> _items = new List<Item>(); bool _ate; public Action<Snd> Sound; public bool Disabled;
         readonly Dictionary<string, float> _scroll = new Dictionary<string, float>(), _anim = new Dictionary<string, float>(); string _in; float _cx, _cy, _cw, _ch; public float Dt;
 
@@ -34,7 +35,7 @@ namespace StackNow
                 if (best >= 0) { Focus = _items[best].Id; Sound?.Invoke(Snd.Focus); Reveal(_items[best]); }
             }
             if (Released) _active = null;
-            NavX = NavY = 0; Accept = Cancel = Pressed = Released = false; Wheel = 0;
+            NavX = NavY = 0; Accept = Cancel = Pressed = Released = Right = Middle = false; Wheel = 0;
         }
         void Reveal(Item i)
         {

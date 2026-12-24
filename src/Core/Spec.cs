@@ -127,6 +127,8 @@ namespace StackNow.Core
         public int Das = 36, Arr = 6, SoftArr = 6;                      // 옛 규칙(1)
         // 규칙 2 (1.2.0): 지우는 동안 멈추지 않음 · 속도를 0.01 단위로. Das100 = 0.01 ms, Move100 · Soft100 = 1초에 몇 칸 × 100 (0 = 즉시)
         public int Rule = 2, Das100 = 15000, Move100 = 4000, Soft100 = 4000;
+        /// <summary>어시스트로 둔 판인가 (규칙은 같고 기록만 따로)</summary>
+        public bool Assist;
 
         /// <summary>기록을 나누는 이름: 모드 + 규칙 (조작 느낌 · 씨앗은 빼고)</summary>
         public string Key()
@@ -139,7 +141,7 @@ namespace StackNow.Core
         {
             string s = "w" + Width;
             if (!GrainOn) s += "-plain"; if (!Rift || !GrainOn) s += "-norift"; if (Mirror) s += "-mirror"; if (Fade) s += "-fade"; if (Flow) s += "-flow";
-            if (NoHold) s += "-nohold"; if (Gravity != 0) s += "-" + Gravity; if (Set != 0) s += "-" + Set; if (Previews == 0) s += "-blind"; if (Touch) s += "-touch";
+            if (NoHold) s += "-nohold"; if (Gravity != 0) s += "-" + Gravity; if (Set != 0) s += "-" + Set; if (Previews == 0) s += "-blind"; if (Touch) s += "-touch"; if (Assist) s += "-assist";
             return s;
         }
         /// <summary>끝없이 두는 모드 (네 칸 · 다섯 칸 조각 전용도 같은 진행)</summary>
