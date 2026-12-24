@@ -39,7 +39,7 @@ namespace StackNow.Core
 
         public static NetLink Join(IPEndPoint at, string me, int timeoutMs = 5000)
         {
-            var c = new TcpClient(at.AddressFamily); try { if (!c.ConnectAsync(at.Address, at.Port).Wait(timeoutMs)) throw new IOException("상대가 응답하지 않습니다"); return new NetLink(c, false, me); } catch (AggregateException e) { c.Close(); throw new IOException(e.GetBaseException().Message); } catch { c.Close(); throw; }
+            var c = new TcpClient(at.AddressFamily); try { if (!c.ConnectAsync(at.Address, at.Port).Wait(timeoutMs)) throw new IOException("상대가 응답하지 않습니다"); return new NetLink(c, false, me); } catch (AggregateException e) { c.Close(); throw new IOException(e.GetBaseException() is SocketException ? "방을 찾지 못했습니다. 상대가 방을 열어 두었는지, 주소가 맞는지 확인해 주세요" : e.GetBaseException().Message); } catch { c.Close(); throw; }
         }
         internal static NetLink Accept(TcpClient c, string me) => new NetLink(c, true, me);
 

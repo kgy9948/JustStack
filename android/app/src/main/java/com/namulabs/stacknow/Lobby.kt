@@ -21,7 +21,7 @@ class LobbyScreen(a: App, private val c: Config, private val from: () -> Screen)
     private fun my() = Opt.speeds(Config(previews = Opt.previews))
     private fun join(addr: String) {
         if (busy) return; busy = true; msg = "들어가는 중…"; fail = null; val me = Opt.nick
-        thread { try { val s = addr.trim(); val i = s.lastIndexOf(':'); val port = if (i > 0) s.substring(i + 1).toIntOrNull() ?: 0 else NetLink.PORT; if (s.isEmpty() || port !in 1..65535) throw IllegalArgumentException("주소를 다시 확인해 주세요"); joined = NetLink.join(InetSocketAddress(InetAddress.getByName(if (i > 0) s.substring(0, i) else s), port), me) } catch (e: Exception) { fail = if (e is java.net.SocketTimeoutException) "상대가 응답하지 않습니다" else if (e is IllegalArgumentException) e.message else e.message ?: e.toString() } }
+        thread { try { val s = addr.trim(); val i = s.lastIndexOf(':'); val port = if (i > 0) s.substring(i + 1).toIntOrNull() ?: 0 else NetLink.PORT; if (s.isEmpty() || port !in 1..65535) throw IllegalArgumentException("주소를 다시 확인해 주세요"); joined = NetLink.join(InetSocketAddress(InetAddress.getByName(if (i > 0) s.substring(0, i) else s), port), me) } catch (e: Exception) { fail = if (e is java.net.SocketTimeoutException) "상대가 응답하지 않습니다" else if (e is java.net.SocketException || e is java.net.UnknownHostException) "방을 찾지 못했습니다. 상대가 방을 열어 두었는지, 주소가 맞는지 확인해 주세요" else if (e is IllegalArgumentException) e.message else e.message ?: e.toString() } }
     }
     private fun start(m: NetMatch) { match = m; a.go(PlayScreen(a, m, from)) }
     override fun draw(dt: Float) {
