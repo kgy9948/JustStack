@@ -220,7 +220,7 @@ F11 또는 Alt+Enter	F11 or Alt+Enter
 프레임 표시	Show frame rate
 효과음	Sound effects
 음악	Music
-효과음과 음악은 모두 StackNow 가 그 자리에서 만들어 냅니다. 음악은 정해진 곡이 아니라 다섯 음으로 스스로 이어 가는 가락이고, 판이 높아지면 촘촘해집니다.	StackNow generates all sounds and music as you play. The music isn't a fixed track but a five-note melody that keeps inventing itself, and it gets busier as the stack rises.
+효과음과 음악은 모두 StackNow 가 그 자리에서 만들어 냅니다. 음악은 정해진 곡이 아니라 곡마다 정한 음계 위에서 스스로 이어 가는 가락이고, 판이 높아지면 촘촘해집니다.	StackNow generates all sounds and music as you play. The music isn't a fixed track but a melody that keeps inventing itself on a scale of its own, and it gets busier as the stack rises.
 소리 장치를 찾지 못했습니다	No sound device found
 새 버전 자동 확인	Check for new versions
 끝낼 때 새 버전 설치	Install new versions on exit

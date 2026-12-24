@@ -13,8 +13,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // 업데이트 시험용 더 새 버전: -PsnCode=99 -PsnName=9.9.9
-        versionCode = (findProperty("snCode") as String?)?.toInt() ?: 5
-        versionName = findProperty("snName") as String? ?: "1.4.0"
+        versionCode = (findProperty("snCode") as String?)?.toInt() ?: 6
+        versionName = findProperty("snName") as String? ?: "1.4.1"
     }
     // 배포 키: android/signing/keystore.properties + release.jks (저장소에 넣지 말 것 · 잃어버리면 업데이트 불가). 없으면 debug 키
     val ksFile = rootProject.file("signing/keystore.properties")

@@ -33,6 +33,7 @@ namespace StackNow.Tests
                 }
                 return 0;
             }
+            if (a.Length > 0 && a[0] == "verify") { int n = 0, ok = 0; foreach (var f in Directory.GetFiles(a[1], "*.snr")) { n++; try { var r = Replay.Load(f); if (new Player(r).Matches) ok++; else Console.WriteLine("다름 " + Path.GetFileName(f)); } catch (Exception e) { Console.WriteLine("못 엶 " + Path.GetFileName(f) + " " + e.Message); } } Console.WriteLine($"다시 보기 {ok}/{n}"); return ok == n ? 0 : 1; }
             if (a.Length > 0 && a[0] == "vectors") { Vectors(a[1]); return 0; }
             if (a.Length > 0 && a[0] == "puzzles") { PuzzleGen.Run(a); return 0; }
             Catalog.Load(File.ReadAllText("src/shop.tsv"));

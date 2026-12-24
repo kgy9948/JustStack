@@ -50,7 +50,8 @@ namespace StackNow.Tests
             {
                 var c = Config.For(modes[i]); c.Set = Fams[i % 4]; c.Seed = 100UL + (ulong)i; c.Seconds = 40; c.Goal = 10; if (i == 6) c.Gravity = GravityKind.Instant; if (i == 7) { c.Width = 16; c.Mirror = c.Flow = true; }
                 var s = new Session(c); var run = new AssistRun(s); int wait = 0; while (!s.Ended && s.Me.Tick < 240 * 60) { if (!run.Busy && s.Me.Phase == Phase.Play && s.Me.HasPiece && --wait < 0) { var l = a.Find(s.Me); if (l.Count > 0) run.Go(r.Next(4) == 0 ? l[r.Next(l.Count)] : a.Suggest(s.Me, l, 1)[0]); wait = 10 + r.Next(40); } run.Pump(); s.Step(); s.Me.Events.Clear(); }
-                if (!s.Ended) s.GiveUp(); Check(s.Me.Pieces > 3, modes[i] + " 조각 " + s.Me.Pieces); Check(s.Cfg.Key().EndsWith("-assist"), "기록은 따로"); Replay.From(s).Save(dir); var q = Replay.Load(dir); Check(q.Cfg.Assist, "다시 보기에 어시스트 표시"); Check(new Player(q).Matches, modes[i] + " 어시스트 다시 보기");
+                if (!s.Ended) s.GiveUp(); Check(s.Me.Pieces > 3, modes[i] + " 조각 " + s.Me.Pieces); Check(s.Cfg.Key().EndsWith("-assist"), "기록은 따로"); Replay.From(s).Save(dir); string keep = Environment.GetEnvironmentVariable("SN_AV"); if (!string.IsNullOrEmpty(keep)) File.Copy(dir, Path.Combine(keep, i + ".snr"), true);   // 폰 엔진 시험에 쓸 파일 (android/app/src/test/resources/snr3)
+                var q = Replay.Load(dir); Check(q.Cfg.Assist, "다시 보기에 어시스트 표시"); Check(new Player(q).Matches, modes[i] + " 어시스트 다시 보기");
             }
             { var s = new Session(new Config { Seed = 3 }); s.Tap(Act.Hard); Replay.From(s).Save(dir); using (var z = new System.IO.Compression.GZipStream(File.OpenRead(dir), System.IO.Compression.CompressionMode.Decompress)) { var b = new byte[6]; z.Read(b, 0, 6); Eq((int)b[5], 2, "손으로 둔 판은 1.3 도 여는 형식 그대로"); } Check(!s.Cfg.Key().Contains("assist"), "손으로 둔 기록 이름"); } File.Delete(dir);
             // 짚은 곳에 사람이 바라는 자리가 나오는지

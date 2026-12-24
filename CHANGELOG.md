@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.4.1 (2026-12-24) — Windows 도 함께: 어시스트 · 넓어진 상점 · 잡음 없는 음악 · Now on Windows too: assist, the bigger shop, clean music
+1.4.0 베타(Android)에서 먼저 보인 것을 Windows 에도 넣고, 두 판을 같은 번호로 맞췄습니다.
+- **어시스트 (Windows)**: 마우스나 터치 화면으로 판을 가리키면 지금 조각이 그곳에 가장 잘 맞는 자리가 보이고, 클릭하면 들어갑니다. 휠은 다른 자리, 가운데 단추는 돌리기, 오른쪽 단추는 홀드입니다. 처음에는 꺼져 있고 모드 화면에서 켭니다. 기록은 손으로 둔 판과 따로 남습니다
+- **음악에서 들리던 긴 잡음을 없앴습니다 (Windows)**: '비 오는 창가'의 지지직거리는 소리를 물방울 소리로 바꾸고, 곡을 바꾸거나 끌 때 앞 곡이 남지 않게 했습니다. 소리 장치에 따라 음악이 조금 빠르게 나오던 것도 고치고, 곡마다 크기를 맞췄습니다
+- **상점이 두 배 넘게 넓어졌습니다 (Windows)**: 배경 · 판 테두리 · 내려놓기 자취 · 숫자 · 칭호가 새로 생기고 블록 · 테마 · 음악 14곡 · 효과음 · 고스트 · 지우기 효과가 늘었습니다. 25% 싼 묶음 10개, 거르기와 차례 바꾸기, 색을 직접 고르는 '나만의 색'(NOWP1 코드로 나누기)도 있습니다. 새 도전과제 3개
+- **코인 · 산 물건 · 기록 · 다시 보기 · 설정은 그대로 이어집니다**
+- **빠르게 두 번 누른 클릭도 하나씩 다 받습니다 (Windows)**: 화면을 그리는 사이에 몰려 온 클릭 · 방향키가 하나로 합쳐지지 않습니다
+- **Android**: 1.4.0 베타의 정식판입니다
+
+---
+- **Assist (Windows)**: point at the board with a mouse or a touch screen, see where the piece fits best at that spot, and click to put it there. The wheel shows other spots, the middle button rotates, the right button holds. It is off at first; turn it on in the mode screen. Assisted games keep their own records
+- **The long noise in the music is gone (Windows)**: the hiss in "Rainy window" is now made of water drops, and the previous song no longer rings on when you switch or stop. Music no longer runs slightly fast on some sound devices, and all songs play at a similar volume
+- **A much bigger shop (Windows)**: new backgrounds, board frames, drop trails, number styles and titles, plus more blocks, themes, sounds, ghosts, clear effects and 14 new songs. Ten sets are 25% off, you can filter and sort, and "My colors" lets you pick colors or share them with a NOWP1 code. Three new achievements
+- **Your coins, items, records, replays and settings carry over**
+- **Two quick clicks both count (Windows)**: clicks and arrow presses that arrive between two frames are no longer merged into one
+- **Android**: the final version of the 1.4.0 beta
+
 ## 1.4.0 베타 (Android 먼저) — 터치 어시스트 · 새 단추 · 넓어진 상점 · Touch assist, new buttons, a bigger shop
 - **터치 어시스트**: 밀지 않고 판을 톡 치면, 지금 조각이 그곳에 가장 잘 맞는 자리로 들어갑니다. 실제로 움직여 갈 수 있는 자리만 나오고(끼워 넣기 포함), 손을 떼면 바로 놓기와 한 번 더 짚어 놓기 가운데 고릅니다. 기록은 손으로 둔 판과 따로 남습니다
 - **단추를 더 크게, 마음대로**: 기본 크기를 키우고 80 ~ 160% 로 조절합니다. 단추를 하나씩 끌어 옮기고 크기를 바꾸는 배치 화면이 생겼고, 세로 · 가로 · 태블릿마다 따로 저장됩니다. 진하기 · 왼손잡이 · 1.3 배치도 고를 수 있습니다

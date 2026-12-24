@@ -16,6 +16,8 @@ class ParityTest {
         for (f in fs) { val r = Replay.load(f.inputStream()); val p = Player(r); if (!p.matches()) bad.add("${f.name} ${r.cfg.key()} tick ${p.s.me.tick}/${r.ticks} score ${p.s.me.score}/${r.score}") }
         assertEquals("", bad.joinToString("\n"))
     }
+    /** PC 에서 어시스트로 둔 판도 폰에서 똑같이 다시 봄 */
+    @Test fun pcAssistReplaysMatch() { val l = File("src/test/resources/snr3").listFiles()!!.filter { it.name.endsWith(".snr") }.map { Replay.load(it.inputStream()) }; assertEquals(8, l.size); assertTrue(l.all { it.cfg.assist && it.cfg.key().endsWith("-assist") }); assertTrue(l.all { Player(it).matches() }) }
     @Test fun pcReplaysMatch2() { val bad = File("src/test/resources/snr2").listFiles()!!.filter { it.name.endsWith(".snr") }.also { assertTrue(it.size >= 48) }.filter { !Player(Replay.load(it.inputStream())).matches() }.map { it.name }; assertEquals("[]", bad.toString()) }
     @Test fun saveLoad() {
         for (f in dir.listFiles()!!.take(8)) { val a = Replay.load(f.inputStream()); val o = ByteArrayOutputStream(); a.save(o); val b = Replay.load(ByteArrayInputStream(o.toByteArray())); assertEquals(a.cfg, b.cfg); assertEquals(a.log.size, b.log.size); assertTrue(b.matches2()); assertEquals(a.whenMs, b.whenMs) }

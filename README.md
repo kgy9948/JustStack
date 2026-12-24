@@ -48,15 +48,18 @@
 ## PC 조작 (모두 바꿀 수 있음)
 ← → 이동 · ↓ 천천히 · Space 바로 내리기 · ↑ X 오른쪽 회전 · Z 왼쪽 회전 · A 180도 · C 홀드 · V 홀드 칸 · Q W E 기운 · Esc 일시정지 · R 길게 다시 시작 · F11 전체 화면 · F3 프레임. 게임패드(XInput)도 됩니다. 좌우 이동 속도 · 이동 반복 시작 · 소프트 드롭 속도는 설정에서 0.1 단위로.
 
+**어시스트**(1.4.1, 처음에는 꺼짐): 모드 화면에서 켜면 마우스나 터치 화면으로만 둘 수 있습니다. 판을 가리키면 그곳에 가장 잘 맞는 자리가 보이고 클릭하면 들어갑니다. 휠 = 다른 자리, 가운데 단추 = 돌리기, 오른쪽 단추 = 홀드. 실제로 움직여 갈 수 있는 자리만 나오고 기록은 따로 남습니다. 사람과의 대전에서는 쓰지 않습니다.
+
 ## 상점과 도전과제
 - 한 판을 마치거나 퍼즐 · 배우기 · 도전과제를 해내거나 레벨이 오르면 **코인**이 모입니다 (돈으로 살 수 없음)
-- **블록 모양 8 · 색 테마 8 · 배경 음악 8 · 효과음 8 · 고스트 6 · 줄 지우기 효과 6** — 사기 전에 미리 보고 들을 수 있고, 처음 것은 무료, 종류마다 하나는 도전과제나 레벨로만 열립니다. 겉모습과 소리만 바뀌고 점수 · 속도는 그대로입니다
-- **도전과제 61개**. 물건과 도전과제는 `src/shop.tsv` 한 파일에 있고 PC 와 Android 가 함께 씁니다
+- **물건 164개**: 블록 17 · 색 테마 20 · 배경 12 · 판 테두리 10 · 음악 22 · 효과음 16 · 고스트 13 · 지우기 효과 14 · 자취 9 · 숫자 7 · 칭호 15 · 화면 단추 9(Android). 사기 전에 미리 보고 들을 수 있고, 처음 것은 무료, 몇 가지는 도전과제나 레벨로만 열립니다. 겉모습과 소리만 바뀌고 점수 · 속도는 그대로입니다
+- 어울리는 **묶음 10개**는 25% 싸고, '나만의 색' 테마는 색을 직접 고르거나 NOWP1 코드로 나눕니다
+- **도전과제 64개**. 물건과 도전과제는 `src/shop.tsv` 한 파일에 있고 PC 와 Android 가 함께 씁니다
 
 ## 그 밖에
 - 기록 · 통계 · **다시 보기**(배속 · 건너뛰기) — 폰과 PC 의 다시 보기 파일(.snr)은 같은 형식
 - 색약용 진한 무늬 · 번쩍임과 흔들림 줄이기 · 라이트 / 다크 / 자동 · 한국어 / English
-- 효과음과 음악은 녹음 파일 없이 그 자리에서 만듦. 음악은 다섯 음으로 스스로 이어 가는 가락
+- 효과음과 음악은 녹음 파일 없이 그 자리에서 만듦. 음악은 곡마다 정한 음계 위에서 스스로 이어 가는 가락
 
 ## 성능 (직접 잰 값)
 | Windows (RX 6800 · 144 Hz) | 1.1 까지 | 1.2 |
@@ -83,6 +86,10 @@ StackNow isn't only about clearing lines. Every piece is **wave, wood or stone**
 **Versus**: play a person or a bot (five levels). Devices connect directly over your network, PC and phone can play each other, and two people can share one PC. There is no relay server, so playing across networks needs a VPN such as Tailscale or an open port (TCP 47824).
 
 **Only on Android**: swipe, button, touch-and-drop or touch-assist controls (1.4: tap the board and the piece goes into the best fit it can really reach, with separate records), buttons you can resize and move, plus Fingertip power. Rub stacked cells to change their grain, shake the phone to settle the top rows, or spread two fingers to split the board. Flick the phone to tilt, and feel a different vibration for each grain.
+
+**Assist on Windows** (1.4.1, off at first): point at the board with a mouse or a touch screen, see the best fit at that spot, and click to drop it there. The wheel shows other spots, the middle button rotates, the right button holds. Assisted games keep their own records.
+
+**Shop**: 164 looks and sounds bought only with coins earned by playing, ten sets at 25% off, and 64 achievements. Nothing in it changes your score or speed.
 
 **Also**: replays shared between phone and PC, rebindable keys and XInput gamepads, colour-blind patterns, reduced flashing, light/dark/auto themes, Korean and English. All sound is synthesized on the spot.
 

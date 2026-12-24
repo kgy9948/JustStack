@@ -43,7 +43,7 @@ namespace StackNow.Tests
                     Check(!Over(a, .95f), it.Id + " 넘침"); Check(Math.Abs(dc) <= .002, $"{it.Id} 치우침 {dc}"); Check(nr <= .30, $"{it.Id} 이어지는 잡음 {nr:0.00}초"); Check(gap <= Hz * 2.5, it.Id + " 소리가 빔"); Check(s.Voices <= 60, it.Id + " 음이 쌓임 " + s.Voices); if (ten == 0) Check(Math.Abs(v - Loud) <= 1.2, $"{it.Id} 크기 {v:0.0}");
                 }
                 { var s = Syn(); s.Song = new Bgm(it); Run(s, 4); s.MusicOn = false; Run(s, .6); double r = Rms(Mono(Run(s, 1))); Check(r <= -75 && s.Voices == 0, $"{it.Id} 끈 뒤에도 남음 {r:0}"); }
-                // 장치가 한 번에 달라는 양이 달라도 (1.3 은 32 의 배수가 아니면 느려졌음) 같은 빠르기
+                // 장치가 한 번에 달라는 양이 달라도 (1.3 은 32 의 배수가 아니면 빨라졌음) 같은 빠르기
                 if (!Noisy.Contains(it.Id)) { var t = Syn(); t.Song = new Bgm(it); var a = Mono(Run(t, 8, 480)); var u = Syn(); u.Song = new Bgm(it); var b = Mono(Run(u, 8, 137)); double d = Rms(a.Zip(b, (x, y) => x - y).ToArray()) - Rms(a); Check(d <= -30, $"{it.Id} 토막 크기에 따라 달라짐 {d:0} dB"); }
             });
             Console.WriteLine($"  음악 {ls.Count}곡 크기 {ls.Values.Min():0.0} ~ {ls.Values.Max():0.0}");
