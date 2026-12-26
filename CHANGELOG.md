@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.1 (2026-12-25) — 업데이트 고침 · Update fix
+- 앱 안에서 업데이트하면 지금 쓰는 JustStack 이 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다 (PC)
+- **Android 1.5.1**: 앱을 켜면 Google 의 'Android 개발자 확인' 제도를 알려 주는 안내가 나옵니다. 이번만 닫기 · 다음 업데이트까지 닫기 · 평생 보지 않기 중에서 고르고, 설정에서 다시 볼 수 있습니다
+
+---
+- Updating from inside the app now replaces the JustStack you use. If it was installed for all users in a folder of your choice, a second copy went into your user folder and the one in use stayed old (PC)
+- **Android 1.5.1**: A notice about Google's Android developer verification appears when the app opens. Close it once, until the next update or for good; Settings can bring it back
+
 ## 1.5.0 (2026-12-25) — 새 이름 JustStack · New name: JustStack
 - **StackNow 의 이름이 JustStack 으로 바뀌었습니다.** 설정과 기록은 그대로 이어집니다. 옛 명령 `stacknow` 도 계속 쓸 수 있습니다
 - 아이콘 · 시작 애니메이션 · 강조 색을 새로 만들었습니다

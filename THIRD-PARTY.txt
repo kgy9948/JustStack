@@ -19,3 +19,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+FreeDroidWarn (Android) - woheller69, Apache License 2.0
+Text and links of the Android developer verification notice. https://github.com/woheller69/FreeDroidWarn
+The licence is in the app: assets/freedroidwarn-LICENSE.txt

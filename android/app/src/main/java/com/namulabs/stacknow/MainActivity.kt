@@ -96,6 +96,9 @@ class GameView(act: MainActivity, val app: App) : View(act) {
     }
 }
 
+/** 켤 때 나오는 'Android 개발자 확인' 안내의 색 (설정의 단추도 같이 씀) */
+internal fun warnLook(c: Context) = Opt.skin(c).let { FreeDroidWarn.Look(it.panel, it.text, it.sub, it.edge, if (Palette.contrast(it.accent, it.panel) >= 4.5) it.accent else it.text, 18f) }
+
 class MainActivity : Activity(), SensorEventListener {
     private lateinit var view: GameView; private var sm: SensorManager? = null; private var on = false; private var resumed = false
     override fun onCreate(b: Bundle?) {
@@ -103,11 +106,15 @@ class MainActivity : Activity(), SensorEventListener {
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }; if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         // 화면이 낼 수 있는 가장 높은 주사율로
         @Suppress("DEPRECATION") val d = windowManager.defaultDisplay; val cm = d.mode; d.supportedModes.filter { it.physicalWidth == cm.physicalWidth && it.physicalHeight == cm.physicalHeight }.maxByOrNull { it.refreshRate }?.let { m -> window.attributes = window.attributes.apply { preferredDisplayModeId = m.modeId } }
-        if (old == null) a.go(start(a)) else lock(a.cur.fixed); bars(); Update.start(this); Update.check(false) { view.postInvalidate() }; if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
+        if (old == null) a.go(start(a)) else lock(a.cur.fixed); bars()
+        // 첫 화면에 있을 때만: 처음 설정 · 판을 하는 중에는 기다림
+        FreeDroidWarn.korean = { !I18n.english }; FreeDroidWarn.attach(this, b, { warnLook(this) }, ready = { Opt.ready && a.cur is HomeScreen && !NowBoot.showing })
+        Update.start(this); Update.check(false) { view.postInvalidate() }; if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
     }
     private fun start(a: App): Screen { if (BuildConfig.DEBUG) Dev.start(this, a)?.let { return it }; return if (Opt.ready) HomeScreen(a) else FirstRun(a) }
     @Deprecated("") override fun onRetainNonConfigurationInstance(): Any = view.app
     /** 플레이 중에는 방향을 고정 (흔들거나 기울일 때 화면이 돌지 않게) */
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); FreeDroidWarn.newIntent(this, i) }
     fun lock(on: Boolean) { requestedOrientation = if (on) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     private fun back() { if (!view.app.cur.back()) finish() else view.invalidate() }
     @Deprecated("") override fun onBackPressed() = back()
