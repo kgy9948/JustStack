@@ -6,13 +6,44 @@ import android.view.MotionEvent
 import com.namulabs.stacknow.core.*
 import kotlin.math.*
 
-class PlayScreen private constructor(a: App, private val cfg: Config, private val from: () -> Screen, private val player: Player?, val net: NetMatch? = null) : Screen(a) {
+class PlayScreen private constructor(a: App, private val cfg: Config, private val from: () -> Screen, private val player: Player?, val net: NetMatch? = null, private val day: Int = 0, private val ticket: Ticket? = null, private val begin: Game? = null) : Screen(a) {
     constructor(a: App, m: NetMatch, from: () -> Screen) : this(a, m.s!!.cfg, from, null, m)
     private var menu = false; private var again = false; private fun mySpeed() = Opt.speeds(Config(previews = Opt.previews))
     /** 상대와 주고받기. 상대가 연 새 판으로 바뀌었으면 true */
     private fun pump(n: NetMatch): Boolean { var b = n.pump(mySpeed()); if (!b && again && n.foeReady && n.link.host && !n.lost) { n.open(s.start.copy(seed = System.nanoTime() xor (System.currentTimeMillis() shl 20)), mySpeed()); b = true }; if (b) new(); n.link.flush(); return b }
     constructor(a: App, c: Config, from: () -> Screen) : this(a, c, from, null)
     constructor(a: App, r: Replay, from: () -> Screen) : this(a, r.cfg, from, Player(r))
+    // ═══════════ 1.6: 내 최고 기록과 나란히 · 오늘의 판 · 도전장 · 복기 ═══════════
+    var rival: Player? = null; private set; val review = player?.let { ReviewBox(a, it.r) }; private var copied = 0f
+    /** 상대 판이든 최고 기록이든 작은 판이 하나 더 있는가 */
+    private val second get() = s.foe != null || rival != null
+    fun openReview() { review?.start(); relayout() }
+    private fun findRival() {
+        rival = null; if (!Opt.rival || player != null || net != null || canUndo || auto != null || ticket != null || cfg.mode == Mode.Versus || edit != null) return
+        val f = (if (day > 0) Store.dayBest(day, ctl == 3) else Store.top(s.cfg.copy(assist = ctl == 3).key()).firstOrNull())?.replay ?: return; rival = runCatching { Player(Store.open(f)) }.getOrNull()
+    }
+    private fun stepRival() { val r = rival ?: return; while (r.s.me.tick < s.me.tick && !r.ended) r.step() }
+    /** 같은 시각의 최고 기록과의 차이 (1 앞섬 · -1 뒤짐) */
+    private fun lead(r: Player): Pair<Int, String> {
+        val m = s.me; val b = r.s.me; val d: Double; val t: String; when (cfg.mode) { Mode.Sprint -> { d = (m.halfLines - b.halfLines) / 2.0; t = I18n.f("{0}줄", half(abs(m.halfLines - b.halfLines))) }; Mode.Four -> { d = (m.bestStreak - b.bestStreak).toDouble(); t = I18n.f("{0}번", abs(d).toInt()) }; else -> { d = (m.score - b.score).toDouble(); t = Store.num(abs(m.score - b.score)) } }
+        return sign(d).toInt() to if (d == 0.0) T("나란히") else I18n.f(if (d > 0) "{0} 앞섬" else "{0} 뒤짐", t)
+    }
+    private fun clip(t: String) = runCatching { (a.act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("JustStack", t)) }.isSuccess
+    private val canDare get() = player == null && net == null && Ticket.can(s.cfg) && Store.counts(s)
+    private fun copyDare() { val c = s.cfg; val v = Store.value(s); if (clip("JustStack " + T("도전장") + " · " + Menu.title(c) + " · " + Store.show(c.mode, v) + "\n" + Ticket.make(s.cfg.copy(seed = s.start.seed), v.toLong()))) copied = 2.5f else a.sfx.play(Snd.Deny) }
+    /** 도전장의 값과 견줌: 1 이김 · 0 같음 · -1 못 미침 */
+    private fun dareResult(t: Ticket): Int { if (!Store.counts(s)) return -1; val q = sign(Store.value(s) - t.value).toInt(); return if (cfg.mode == Mode.Sprint) -q else q }
+    private fun orders(b: OrderBook, x: Float, y: Float, w: Float, tall: Boolean) {
+        for (i in 0..1) {
+            val o = b.now[i]; val cw = if (tall) w else (w - 8) / 2; val cx = if (tall) x else x + i * (cw + 8); val cy = if (tall) y + i * 50 else y; val late = o.left <= 5; val q = min(1f, o.got / o.need.toFloat()); val c = if (o.t == Ask.Grain) k.grain[o.grain] else k.accent
+            g.round(cx, cy, cw, 45f, 10f, alpha(k.panel, .95f)); g.frame(cx + .5f, cy + .5f, cw - 1, 44f, 10f, if (late) k.bad else k.edge, if (late) 2f else 1f); g.fit(o.text(), cx + 9, cy + 12, 12.5f, cw - 18, k.text, Al.L, 700); g.round(cx + 9, cy + 21.5f, cw - 18, 5f, 2.5f, k.edge); if (q > 0) g.round(cx + 9, cy + 21.5f, max(5f, (cw - 18) * q), 5f, 2.5f, c)
+            g.text("${o.got}/${o.need}", cx + 9, cy + 35.5f, 11f, k.sub, Al.L, 600); g.fit(I18n.f("{0}조각 남음", o.left), cx + cw - 9, cy + 35.5f, 11f, cw - 62, if (late) k.bad else k.sub, Al.R, 600)
+        }
+    }
+    private fun reviewAt(i: Int) { val p = player ?: return; val m = review!!.moments?.getOrNull(i) ?: return; if (m.tick != s.me.tick) { p.seek(m.tick); if (p.s !== s) { s = p.s; v2 = s.foe?.let { BoardView(it, a, true, true) } } }; acc = 0.0; rpPause = true; review.show(i); v.set(review.view!!) }
+    private fun reviewOff() { val r = review ?: return; if (r.view == null) return; r.off(); v.set(s.me) }
+    private fun playOn() { val r = review!!; val m = r.now?.at ?: s.me; if (m.phase >= Phase.Over) { a.sfx.play(Snd.Deny); return }; rpPause = true; val me = this; a.go(goOn(a, m) { me.also { q -> q.relayout() } }) }
+
     enum class St { Count, Run, Pause, End }
     lateinit var s: Session; private lateinit var v: BoardView; private var v2: BoardView? = null; var st = St.Count; private var count = 0f; private var acc = 0.0; private var endT = 0f; private var saved = false; private var rank = 0; private var file: String? = null; private var settings = false; private var best: Rec? = null
     private val undo = ArrayList<Game>(); private var undoAt = -1; private var solved = false; private var failed = false; private var hint = false; private var speed = 1; private var rpPause = false; private var btns = ArrayList<Btn>(); private var pal = 1; private var palOpen = false
@@ -22,13 +53,13 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
 
     private fun new() {
         if (player != null) s = player.s else if (net != null) { s = net.s!!; menu = false; again = false } else {
-            s = Session(if (puzzle != null || lesson != null) Opt.speeds(cfg.copy()) else Opt.ready(cfg)); puzzle?.apply(s.me); lesson?.let { it.apply(s.me); s.me.pips = Spec.PIP_MAX }; if (cfg.mode == Mode.Practice) { s.me.freeHold = true; s.me.pips = 3 }; if (canUndo) s.recording = false
+            s = Session(if (puzzle != null || lesson != null) Opt.speeds(cfg.copy()) else if (day > 0 || ticket != null || begin != null) Opt.speeds(cfg.copy()) else Opt.ready(cfg)); begin?.let { s.me = it.copy(s.cfg) }; puzzle?.apply(s.me); lesson?.let { it.apply(s.me); s.me.pips = Spec.PIP_MAX }; if (cfg.mode == Mode.Practice) { s.me.freeHold = true; s.me.pips = 3 }; if (canUndo) s.recording = false
         }
-        s.me.events.clear(); v = BoardView(s.me, a); v2 = s.foe?.let { BoardView(it, a, true, true) }; undo.clear(); undoAt = -1; acc = 0.0; endT = 0f; saved = false; rank = 0; file = null; solved = false; failed = false; hint = false; best = null; st = if (canUndo || player != null) St.Run else St.Count; count = if (net != null) 3f else 1.5f; snap(); a.sfx.tension = 0f; a.sfx.musicOn = true; relayout(); keys.clear(); ptrs.clear(); run = AssistRun(s); later = null; aKey = 0; aPiece = -1; clearSel(); born = -1; hardAt = -1; if (edit == null && ctl == 3 && player == null && !Opt.asSeen) intro = true
+        s.me.events.clear(); v = BoardView(s.me, a); findRival(); copied = 0f; v2 = (s.foe ?: rival?.s?.me)?.let { BoardView(it, a, true, true) }; undo.clear(); undoAt = -1; acc = 0.0; endT = 0f; saved = false; rank = 0; file = null; solved = false; failed = false; hint = false; best = null; st = if (canUndo || player != null) St.Run else St.Count; count = if (net != null) 3f else 1.5f; snap(); a.sfx.tension = 0f; a.sfx.musicOn = true; relayout(); keys.clear(); ptrs.clear(); run = AssistRun(s); later = null; aKey = 0; aPiece = -1; clearSel(); born = -1; hardAt = -1; if (edit == null && ctl == 3 && player == null && !Opt.asSeen) intro = true
     }
     override val animating get() = net != null || edit != null || intro || st == St.Run || st == St.Count || endT < 1.5f || a.ui.moving
     override val fixed get() = edit == null; val playing get() = edit == null && player == null && !intro && (st == St.Run || st == St.Count) && !solved && !failed && endT == 0f
-    override fun leave() { a.sfx.musicOn = false; net?.let { if (!s.ended) { s.giveUp(); it.pump(mySpeed()) }; it.link.close() } }
+    override fun leave() { a.sfx.musicOn = false; review?.close(); net?.let { if (!s.ended) { s.giveUp(); it.pump(mySpeed()) }; it.link.close() } }
     private fun snap() { if (!canUndo || s.me.pieces == undoAt || s.me.phase != Phase.Play || !s.me.hasPiece) return; undoAt = s.me.pieces; undo.add(s.me.copy()); if (undo.size > 200) undo.removeAt(0) }
     private fun undo() {
         if (!canUndo || undo.isEmpty()) return; val moved = s.me.pieces > undo.last().pieces || s.me.phase != Phase.Play || !s.me.hasPiece; if (!moved && undo.size > 1) undo.removeAt(undo.size - 1); val g = undo.last(); s.me = g.copy(); undoAt = g.pieces; v.set(s.me); solved = false; failed = false; endT = 0f; st = St.Run; run.stop(); aKey = 0; aPiece = -1; clearSel(); a.sfx.play(Snd.SlotClose)
@@ -43,8 +74,8 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
         if (net != null && pump(net)) return; if (intro || edit != null) return
         if (st == St.Count) { val o = ceil(count * 2); count -= dt; if (count <= 0) { st = St.Run; a.sfx.play(Snd.Go); keys.again(); for (p in ptrs.values) if (p.kind == 6) point(p, true) } else if (ceil(count * 2) != o) a.sfx.play(Snd.Count); return }
         if (st != St.Run) return; gestures(); if (ctl == 3) { assistTick(); seek() }
-        if (player != null) { if (rpPause) return; acc += dt * Spec.TPS * SPEEDS[speed]; while (acc >= 1) { acc--; if (!player.ended) player.step() }; return }
-        if (solved || failed) return; acc += (if (net != null) dt else min(dt, 0.25f)) * Spec.TPS; while (acc >= 1) { acc--; if (s.ended) continue; auto?.step(s.me); if (run.busy) run.pump(); s.step(); watch(); if (canUndo) { snap(); judge(); if (solved || failed) break } }
+        if (player != null) { if (review?.view != null) { review.step(dt); return }; if (rpPause) return; acc += dt * Spec.TPS * SPEEDS[speed]; while (acc >= 1) { acc--; if (!player.ended) player.step() }; return }
+        if (solved || failed) return; acc += (if (net != null) dt else min(dt, 0.25f)) * Spec.TPS; while (acc >= 1) { acc--; if (s.ended) continue; auto?.step(s.me); if (run.busy) run.pump(); s.step(); watch(); stepRival(); if (canUndo) { snap(); judge(); if (solved || failed) break } }
     }
     fun pause() { if (net != null) { if (!s.ended) { menu = !menu; s.me.releaseAll(); dropAll() }; return }; if (st == St.Pause || st == St.End || player != null) { if (player != null) rpPause = true; return }; s.me.releaseAll(); run.stop(); clearSel(); dropAll(); st = St.Pause; a.sfx.musicOn = false; a.ui.cancel() }
     private fun resume() { settings = false; st = if (canUndo) St.Run else St.Count; count = 1f; Opt.speeds(Config()).let { s.tune(it.das100, it.move100, it.soft100) }; a.sfx.musicOn = true; relayout(); a.ui.cancel(); if (ctl == 3 && !Opt.asSeen) intro = true }
@@ -52,21 +83,21 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
     override fun back(): Boolean { edit?.let { it.done(); return true }; if (intro) { a.go(from()); return true }; if (settings) { settings = false; return true }; if (palOpen) { palOpen = false; return true }; if (net != null) { if (s.ended) a.go(from()) else pause(); return true }; if (player != null || st == St.End || solved || failed) a.go(from()) else if (st == St.Pause) resume() else pause(); return true }
 
     // ═══════════ 배치 ═══════════
-    private var layKey = 0; private var holdX = 0f; private var holdY = 0f; private var holdW = 64f; private var holdH = 56f; private var nextX = 0f; private var nextY = 0f; private var nextW = 0f; private var nextH = 0f; private var statX = 0f; private var statY = 0f; private var statW = 0f; private var slotX = 0f; private var slotY = 0f; private var skX = 0f; private var skY = 0f; private var skW = 0f; private var skV = false
+    private var layKey = 0; private var holdX = 0f; private var holdY = 0f; private var holdW = 64f; private var holdH = 56f; private var nextX = 0f; private var nextY = 0f; private var nextW = 0f; private var nextH = 0f; private var statX = 0f; private var statY = 0f; private var statW = 0f; private var slotX = 0f; private var slotY = 0f; private var skX = 0f; private var skY = 0f; private var skW = 0f; private var skV = false; private var ordX = 0f; private var ordY = 0f; private var ordW = 0f
     /** 사람과의 대전에서는 어시스트 대신 짚어 놓기 */
     val ctl get() = if (Opt.control == 3 && net != null) 2 else Opt.control
     private var area = Box(0f, 0f, 1f, 1f); private var block = ArrayList<Box>(); private var raw = HashMap<String, Btn>(); private var zoom = 1f
     private fun relayout() { layKey = 0 }
     override fun resized() { relayout(); dropAll(); edit?.drag = null }
     private fun layout() {
-        val key = java.util.Objects.hash(g.w, g.h, g.left, g.top, g.right, g.bottom, s.me.slotsOpen, Opt.control, Opt.lefty, Opt.pad, Opt.padOld, Opt.asAsk, palOpen, edit?.n ?: -1, s.me.w, s.foe != null) or 1; if (key == layKey) return; layKey = key
-        btns = ArrayList(); block = ArrayList(); raw = HashMap(); zoom = 1f; val w = g.w; val h = g.h; val b = h - g.bottom - 8 - (if (player != null) 56 else 0); val t = g.top + 8; val gr = s.cfg.grain; val touch = s.cfg.touch && gr; val play = player == null; val x0 = g.left + 8; val uw = w - g.left - g.right - 16; area = Box(x0, t, uw, b - t)
+        val key = java.util.Objects.hash(g.w, g.h, g.left, g.top, g.right, g.bottom, s.me.slotsOpen, Opt.control, Opt.lefty, Opt.pad, Opt.padOld, Opt.asAsk, palOpen, edit?.n ?: -1, s.me.w, second, review?.open, s.me.orders != null) or 1; if (key == layKey) return; layKey = key
+        btns = ArrayList(); block = ArrayList(); raw = HashMap(); zoom = 1f; val w = g.w; val h = g.h; val b = h - g.bottom - 8 - (if (player != null) 56 + (if (g.wideScreen) 0f else review!!.height(false) + 6) else 0f); val t = g.top + 8; val gr = s.cfg.grain; val touch = s.cfg.touch && gr; val play = player == null; val x0 = g.left + 8; val uw = w - g.left - g.right - 16; area = Box(x0, t, uw, b - t)
         btns.add(Btn("pause", g.left + 8, t, 42f, 42f) { if (player != null) back() else pause() }); val pads = play && ctl > 0; val spots = if (pads) edit?.spots ?: Opt.spots(Pads.key(ctl, g)) else emptyMap(); val short = min(w, h)
         fun base(z: Float, side: Float) = Pads.base(ctl, area, side, z, Opt.lefty, Opt.padOld, Opt.asAsk, s.cfg.noHold)
         fun spot(q: Btn, z: Float = 1f): Btn { raw[q.id] = q; val p = spots[q.id] ?: return q; return q.move(x0 + p.x * uw, b - p.y * short * z, p.k) }
         if (!g.wideScreen) {
             holdX = g.left + 58; holdY = t; nextX = holdX + holdW + 8; nextY = t; nextW = w - g.right - 8 - nextX; nextH = holdH; slotX = g.left + 8; slotY = t + 62; statX = slotX + (if (s.me.slotsOpen > 1 || gr) 104 else 0); statY = t + 64; statW = w - 10 - statX
-            val sk = if (gr && play) 66f else 0f; val tl = if (canUndo) 48f else 0f; val head = statY + 34; val foe = if (s.foe != null) 68f else 0f; val wall = 14f
+            val sk = if (gr && play) 66f else 0f; val tl = if (canUndo) 48f else 0f; val ord = s.me.orders != null; val head = statY + 34 + (if (ord) 50 else 0); ordX = g.left + 10; ordY = statY + 34; ordW = w - g.left - g.right - 20; val foe = if (second) 68f else 0f; val wall = 14f
             // 단추가 아무리 커도 판의 한 칸은 이만큼 남김
             val most = b - 6 - sk - tl - head - (if (h > 800) 14.5f else 12f) * (Spec.VISIBLE + 1.6f); var pad = 0f; var ps = emptyList<Btn>()
             if (pads) {
@@ -75,11 +106,11 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
             val low = b - pad - sk - tl - 6; val cell = min((w - g.left - g.right - wall * 2 - foe) / s.me.w, (low - head) / (Spec.VISIBLE + 1.6f)); v.place(g.left + wall + (w - g.left - g.right - wall * 2 - foe) / 2, low, cell); v2?.place(w - g.right - 8 - 30, low, 60f / s.me.w)
             skV = false; skX = g.left + 10; skY = b - pad - tl - 58; skW = (w - g.left - g.right - 20 - (if (touch) 108 else 0) - 16) / 3; if (sk > 0) skills(touch, w - g.right - 10 - 100, skY); ps.forEach { btns.add(bind(it)) }; if (canUndo) tools(g.left + 10, b - pad - 42, w - g.left - g.right - 20, false)
         } else {
-            val cell = min((b - g.top - 8) / (Spec.VISIBLE + 1.7f), (w - g.left - g.right - 424 - (if (s.foe != null) 80 else 0)) / s.me.w); val cx = (g.left + w - g.right) / 2 - (if (s.foe != null) 40 else 0); v.place(cx, b, cell); val bl = cx - cell * s.me.w / 2 - 18; val br = cx + cell * s.me.w / 2 + 18; v2?.place(br + 36, b, 60f / s.me.w); val rx = br + (if (s.foe != null) 80 else 0)
+            val cell = min((b - g.top - 8) / (Spec.VISIBLE + 1.7f), (w - g.left - g.right - 424 - (if (second) 80 else 0)) / s.me.w); val cx = (g.left + w - g.right) / 2 - (if (second) 40 else 0); v.place(cx, b, cell); val bl = cx - cell * s.me.w / 2 - 18; val br = cx + cell * s.me.w / 2 + 18; v2?.place(br + 36, b, 60f / s.me.w); val rx = br + (if (second) 80 else 0)
             holdX = bl - holdW; holdY = t; slotX = bl - 92; slotY = t + 62; nextX = rx; nextY = t; nextW = 64f; nextH = min(5, max(1, s.cfg.previews)) * 40f + 8; statX = rx + 74; statY = t; statW = min(130f, w - g.right - 8 - statX)
-            skV = true; skW = 104f; skX = bl - skW; skY = slotY + 42; if (gr && play) skills(touch, statX, statY + 92); val left = if (gr && play) skX else holdX; if (canUndo) tools(x0, t + 50, min(130f, left - 10 - x0), true)
+            ordX = statX; ordY = statY + 92 + (if (touch && play) 64 else 0); ordW = statW; skV = true; skW = 104f; skX = bl - skW; skY = slotY + 42; if (gr && play) skills(touch, statX, statY + 92); val left = if (gr && play) skX else holdX; if (canUndo) tools(x0, t + 50, min(130f, left - 10 - x0), true)
             if (pads) {
-                for (q in btns) block.add(Box(q.x - 4, q.y - 4, q.w + 8, q.h + 8)); block.add(Box(v.x - 10, v.y - v.bh - 12, v.bw + 20, v.bh + 24)); block.add(Box(holdX - 4, holdY, holdW + 8, holdH + 4)); if (gr && !s.cfg.noHold) block.add(Box(slotX - 4, slotY - 4, 104f, 42f)); block.add(Box(nextX - 4, nextY, nextW + 8, nextH + 4)); block.add(Box(statX - 2, statY, statW + 4, 86f)); v2?.let { block.add(Box(it.x - 6, it.y - it.bh - 20, it.bw + 14, it.bh + 26)) }
+                for (q in btns) block.add(Box(q.x - 4, q.y - 4, q.w + 8, q.h + 8)); block.add(Box(v.x - 10, v.y - v.bh - 12, v.bw + 20, v.bh + 24)); block.add(Box(holdX - 4, holdY, holdW + 8, holdH + 4)); if (gr && !s.cfg.noHold) block.add(Box(slotX - 4, slotY - 4, 104f, 42f)); block.add(Box(nextX - 4, nextY, nextW + 8, nextH + 4)); block.add(Box(statX - 2, statY, statW + 4, 86f)); v2?.let { block.add(Box(it.x - 6, it.y - it.bh - 20, it.bw + 14, it.bh + 26)) }; if (s.me.orders != null) block.add(Box(ordX - 2, ordY, ordW + 4, 98f))
                 val side = min(bl - 8 - x0, x0 + uw - rx - 8); var z = Opt.pad; var ps = base(z, side); if (spots.isEmpty()) { var i = 0; while (i++ < 24 && ps.any { q -> block.any { it.cuts(q) } }) { z *= .96f; ps = base(z, side) } }; ps.forEach { btns.add(bind(Pads.fit(spot(it), block, area))) }
             }
         }
@@ -208,12 +239,12 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
 
     // ═══════════ 그리기 ═══════════
     override fun draw(dt: Float) {
-        update(dt); layout(); val m = s.me; if (v.g !== m) v.set(m); val sizes = Opt.patterns; if (player != null && s !== player.s) { s = player.s; v = BoardView(s.me, a); v2 = s.foe?.let { BoardView(it, a, true, true) }; relayout(); layout() }
-        a.tiles.prepare(g, k, v.cell, sizes); v.events(); v.marks = if (ctl == 3 && player == null && !run.busy && (live || edit != null)) Marks(sug, sel) else null; v.draw(dt); v2?.let { a.tiles.prepare(g, k, it.cell, sizes); it.events(); it.draw(dt); g.fit(if (net != null) net.link.peer + (if (net.pingMs >= 0) " ${net.pingMs}ms" else "") else T("봇") + " " + s.cfg.foe, it.x + it.bw / 2, it.y - it.bh - 12, 11f, 66f, k.sub, Al.C) }
+        update(dt); layout(); val m = review?.view ?: s.me; if (v.g !== m) v.set(m); val sizes = Opt.patterns; if (player != null && s !== player.s) { s = player.s; v = BoardView(s.me, a); v2 = s.foe?.let { BoardView(it, a, true, true) }; relayout(); layout() }
+        a.tiles.prepare(g, k, v.cell, sizes); v.events(); v.marks = if (ctl == 3 && player == null && !run.busy && (live || edit != null)) Marks(sug, sel) else if (review?.view != null && !review.placed && m.phase == Phase.Play && review.now?.to != null) Marks(emptyList(), review.now!!.to) else null; v.draw(dt); v2?.let { a.tiles.prepare(g, k, it.cell, sizes); it.events(); it.draw(dt); val r = rival; if (r != null) { val (l, t) = lead(r); g.fit(T("내 최고"), it.x + it.bw / 2, it.y - it.bh - 26, 11f, 70f, k.sub, Al.C); g.fit(t, it.x + it.bw / 2, it.y - it.bh - 12, 12f, 72f, if (l > 0) k.good else if (l < 0) k.bad else k.sub, Al.C, 700) } else g.fit(if (net != null) net.link.peer + (if (net.pingMs >= 0) " ${net.pingMs}ms" else "") else T("봇") + " " + s.cfg.foe, it.x + it.bw / 2, it.y - it.bh - 12, 11f, 66f, k.sub, Al.C) }
         a.tiles.prepare(g, k, 16f, sizes); hud(m); val tr = m.topRow(); a.sfx.tension = (tr / 18f).coerceIn(0f, 1f)
         if (st == St.Count) { val n = ceil(count * 2).toInt(); g.text(if (n > 2) "3" else "$n", v.x + v.bw / 2, v.y - v.bh * .55f, 64f, alpha(k.text, .8f), Al.C, 800) }
-        if (player != null) replayBar(); if (lesson != null) lessonBox(); if (palOpen) palette()
-        if (solved || failed) { if (endT <= .5f && endT + dt > .5f) a.ui.guard(.3f); endT += dt; if (endT > .5f) doneBox() } else if (s.ended && player == null && !canUndo) { endT += dt; if (!saved) { saved = true; if (auto == null) { val r = Store.finish(s); rank = r.first; file = r.second }; if (s.winner == 1 || m.phase == Phase.Done) a.sfx.play(Snd.Win); a.sfx.musicOn = false }; if (endT > .8f) { if (st != St.End) { st = St.End; a.ui.guard(.35f) }; resultBox() } } else if (cfg.mode == Mode.Practice && m.phase >= Phase.Over) { endT = 0f; g.text(T("막혔습니다"), v.x + v.bw / 2, v.y - v.bh / 2, 24f, k.bad, Al.C, 800) }
+        if (player != null) { replayBar(); reviewBar(); if (a.cur !== this) return }; if (lesson != null) lessonBox(); if (palOpen) palette()
+        if (solved || failed) { if (endT <= .5f && endT + dt > .5f) a.ui.guard(.3f); endT += dt; if (endT > .5f) doneBox() } else if (s.ended && player == null && !canUndo) { endT += dt; if (!saved) { saved = true; if (auto == null) { val r = Store.finish(s, day, ticket == null); rank = r.first; file = r.second }; if (s.winner == 1 || m.phase == Phase.Done) a.sfx.play(Snd.Win); a.sfx.musicOn = false }; if (endT > .8f) { if (st != St.End) { st = St.End; a.ui.guard(.35f) }; resultBox() } } else if (cfg.mode == Mode.Practice && m.phase >= Phase.Over) { endT = 0f; g.text(T("막혔습니다"), v.x + v.bw / 2, v.y - v.bh / 2, 24f, k.bad, Al.C, 800) }
         if (st == St.Pause && edit == null) pauseBox(); if (menu && !s.ended) netMenu(); if (intro) introBox(); edit?.draw()
     }
     private fun netMenu() { shade(); val u = a.ui; val (x, y) = panel(218f); val w = min(330f, g.w - 32) - 40; g.fit(T("게임은 계속되고 있습니다"), g.w / 2, y + 30, 18f, w, k.text, Al.C, 800); if (u.button("nr", x + 20, y + 56, w, 46f, T("계속하기"), 1)) menu = false; if (u.button("ng", x + 20, y + 110, w, 42f, T("항복하기"))) { menu = false; s.giveUp() }; if (u.button("nq", x + 20, y + 160, w, 40f, T("나가기"))) a.go(from()) }
@@ -225,7 +256,7 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
         g.round(nextX, nextY, nextW, nextH, 12f, alpha(k.panel, .95f)); g.frame(nextX + .5f, nextY + .5f, nextW - 1, nextH - 1, 12f, k.edge)
         if (next == 0) g.text(if (s.cfg.previews == 0) "?" else "–", nextX + nextW / 2, nextY + nextH / 2, 16f, k.sub, Al.C) else for (i in 0 until next) { val p = m.queue[i]; val al = if (i == 0) 1f else max(.45f, .92f - i * .1f); if (!g.wideScreen) { val sw = (nextW - 8) / max(4, next); a.tiles.piece(g, p, nextX + 4 + (i + .5f) * sw, nextY + nextH / 2, min(if (i == 0) 12.5f else 10.5f, (sw - 4) / Spec.wide[p.shape]), al) } else if (i < 5) a.tiles.piece(g, p, nextX + nextW / 2, nextY + 24 + i * 40, min(11f, 54f / Spec.wide[p.shape]), al) }
         if (gr && !s.cfg.noHold) for (i in 1..2) { val x = slotX + (i - 1) * 50; val open = i < m.slotsOpen; g.round(x, slotY, 46f, 34f, 9f, alpha(k.panel, if (open) .95f else .4f)); g.frame(x + .5f, slotY + .5f, 45f, 33f, 9f, if (open && m.sel == i) k.accent else alpha(k.edge, if (open) 1f else .5f)); if (open) slotDraw(m, i, x, slotY, 46f, 34f, 8f) else g.text("+", x + 23, slotY + 17, 15f, alpha(k.sub, .5f), Al.C) }
-        stats(m)
+        stats(m); m.orders?.let { orders(it, ordX, ordY, ordW, g.wideScreen) }
         // 기운 · 손끝
         for (b in btns) when {
             b.id.startsWith("sk") -> { val i = b.id[2] - '0'; val c = m.charge[i + 1]; val col = k.grain[i + 1]; val armed = (i == 1 && m.rootArmed) || (i == 2 && m.crushArmed); val rdy = c >= Spec.COST || armed; box(b, armed, mix(k.panel, col, if (rdy) .28f else .06f)); val thin = b.w < 98; val q = if (thin) 14f else min(18f, b.h / 2 - 6); val cx = if (thin) b.x + b.w / 2 else b.x + q + 7; val cy = if (thin) b.y + 20 else b.y + b.h / 2; g.ring(cx, cy, q, alpha(col, .25f), 4f); if (armed) g.arc(cx, cy, q, -90f, 359.9f, k.accent, 4f) else { g.arc(cx, cy, q, -90f, min(1f, c / 18f) * 359.9f, col, 4f); if (c > 18) g.arc(cx, cy, q - 5, -90f, (c - 18) / 18f * 359.9f, col, 2.5f) }; g.text(if (armed) "✓" else "$c", cx, cy, 13f, if (rdy) k.text else k.sub, Al.C, 700); if (thin) { g.fit(T(SKN[i]) + (if (i == 0 && rdy) (if (m.facing < 0) " ←" else " →") else ""), b.x + b.w / 2, b.y + 45, 12f, b.w - 8, if (rdy) k.text else k.sub, Al.C, 700); continue }; val tx = cx + q + 6; val tw = b.x + b.w - tx - 5; g.fit(T(SKN[i]), tx, cy - (if (rdy) 7 else 0), 13f, tw, if (rdy) k.text else k.sub, Al.L, 700); if (rdy) g.fit(if (armed) T("취소") else if (i == 0) (if (m.facing < 0) "←" else "→") else T("준비됨"), tx, cy + 9, 11f, tw, k.sub) }
@@ -248,10 +279,11 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
         val c = s.cfg; val big: String; val name: String; val t = Store.time(m.tick)
         when (c.mode) {
             Mode.Sprint -> { name = I18n.f("{0}줄 남음", half(max(0, c.goal * 2 - m.halfLines))); big = t }; Mode.Timed -> { name = Store.time(max(0, c.seconds * 240 - m.tick)); big = Store.num(m.score) }; Mode.Four -> { name = T("이어 지우기") + if (c.challenge) "  " + "●".repeat(m.rests) + "○".repeat(3 - m.rests) else "  ${T("최고")} ${m.bestStreak}"; big = "${m.streak}" }
-            Mode.Survive -> { name = T("버틴 시간"); big = t }; Mode.Versus -> { name = I18n.f("보냄 {0} · 받을 줄 {1}", m.sentTotal, m.incoming.sum()); big = t }; Mode.Puzzle -> { name = I18n.f("{0}조각", m.queue.size + (if (m.hasPiece) 1 else 0) + m.slots.count { it.full }); big = "${T("퍼즐")} ${Data.puzzles.indices.count { it <= c.index && Data.puzzles[it].set == c.set }}" }; Mode.Lesson -> { name = T(lesson!!.goalText); big = T(lesson!!.title) }; Mode.Practice -> { name = "${T("줄")} ${half(m.halfLines)} · ${T("녹인 칸")} ${m.dissolved}"; big = T("연습장") }
+            Mode.Survive -> { name = T("버틴 시간"); big = t }; Mode.Versus -> { name = I18n.f("보냄 {0} · 받을 줄 {1}", m.sentTotal, m.incoming.sum()); big = t }; Mode.Puzzle -> { name = I18n.f("{0}조각", m.queue.size + (if (m.hasPiece) 1 else 0) + m.slots.count { it.full }); big = "${T("퍼즐")} ${Data.puzzles.indices.count { it <= c.index && Data.puzzles[it].set == c.set }}" }; Mode.Orders -> { name = ticket?.let { I18n.f("도전장 목표 {0}", Store.show(c.mode, it.value.toDouble())) } ?: "${I18n.f("{0}개 마침", m.orders?.done ?: 0)} · ${I18n.f("{0}단계", m.level)}"; big = Store.num(m.score) }; Mode.Lesson -> { name = T(lesson!!.goalText); big = T(lesson!!.title) }; Mode.Practice -> { name = "${T("줄")} ${half(m.halfLines)} · ${T("녹인 칸")} ${m.dissolved}"; big = T("연습장") }
             else -> { name = "${I18n.f("{0}단계", m.level)} · ${I18n.f("{0}줄", half(m.halfLines))} · ${t.substringBefore('.')}"; big = Store.num(m.score) }
         }
-        if (g.wideScreen) { g.fit(Menu.title(c), statX, statY + 10, 13f, statW, k.sub, Al.L, 600); Deco.num(g, k, big, statX, statY + 34, 26f, statW, k.text, Al.L); g.fit(name, statX, statY + 58, 12.5f, statW, k.sub, Al.L, 600); rift(m, statX, statY + 78, statW) }
+        val top = if (ticket != null) I18n.f("도전장 목표 {0}", Store.show(c.mode, ticket.value.toDouble())) else if (day > 0) I18n.f("{0} 오늘의 판", DailyScreen.nice(Daily.date(day), false)) else Menu.title(c)
+        if (g.wideScreen) { g.fit(top, statX, statY + 10, 13f, statW, k.sub, Al.L, 600); Deco.num(g, k, big, statX, statY + 34, 26f, statW, k.text, Al.L); g.fit(name, statX, statY + 58, 12.5f, statW, k.sub, Al.L, 600); rift(m, statX, statY + 78, statW) }
         else { Deco.num(g, k, big, statX + statW, statY + 9, 22f, statW * .52f, k.text, Al.R); g.fit(name, statX, statY + 9, 12.5f, statW * .46f, k.sub, Al.L, 600); rift(m, statX, statY + 26, statW) }
         if (c.mode == Mode.Survive) { g.round(v.x, v.y + 7, v.bw, 4f, 2f, k.edge); g.round(v.x, v.y + 7, v.bw * m.riseLeft / max(1, m.riseTotal), 4f, 2f, k.bad) }
     }
@@ -271,7 +303,7 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
     private fun panel(h: Float, w: Float = min(330f, g.w - 32)): Pair<Float, Float> { val x = (g.w - w) / 2; val y = max(g.top + 6, (g.h - h) / 2); g.round(x, y, w, h, 20f, k.panel); g.frame(x, y, w, h, 20f, k.edge); return x to y }
     private fun pauseBox() {
         shade(); val u = a.ui; if (settings) { SettingsScreen.panel(a, g.left + 18, g.top + 14, g.w - g.left - g.right - 36, g.h - g.top - g.bottom - 82); if (u.button("sclose", g.w / 2 - 80, g.h - g.bottom - 58, 160f, 46f, T("닫기"), 1)) settings = false; return }
-        val give = s.cfg.endless || cfg.mode == Mode.Survive || cfg.mode == Mode.Four; val n = if (give) 5 else 4; val bh = if (g.wideScreen) 40f else 46f; val (x, y) = panel(78 + n * (bh + 8) + 8); val w = min(330f, g.w - 32) - 40; g.text(T("일시정지"), g.w / 2, y + 28, 21f, k.text, Al.C, 800); g.text(Menu.title(cfg), g.w / 2, y + 52, 13f, k.sub, Al.C); var by = y + 70
+        val give = s.cfg.endless || cfg.mode == Mode.Survive || cfg.mode == Mode.Four; val n = if (give) 5 else 4; val bh = if (g.wideScreen) 40f else 46f; val (x, y) = panel(78 + n * (bh + 8) + 8); val w = min(330f, g.w - 32) - 40; g.text(T("일시정지"), g.w / 2, y + 28, 21f, k.text, Al.C, 800); g.fit(if (day > 0) T("오늘의 판") + " · " + Menu.title(cfg) else if (ticket != null) T("도전장") + " · " + Menu.title(cfg) else Menu.title(cfg), g.w / 2, y + 52, 13f, w, k.sub, Al.C); var by = y + 70
         if (u.button("resume", x + 20, by, w, bh, T("계속하기"), 1)) resume(); by += bh + 8; if (u.button("again", x + 20, by, w, bh, T("다시 시작"))) new(); by += bh + 8; if (u.button("set", x + 20, by, w, bh, T("설정"))) settings = true; by += bh + 8
         if (give) { if (u.button("give", x + 20, by, w, bh, T("여기서 끝내고 기록하기"))) { s.giveUp(); st = St.Run }; by += bh + 8 }; if (u.button("quit", x + 20, by, w, bh, T("그만두기"))) a.go(from())
     }
@@ -281,20 +313,28 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
         if (u.button("re2", x + 20, y + 128, w / 2 - 4, 42f, T(if (solved) "다시 하기" else "처음부터"))) new(); if (u.button("list", x + 24 + w / 2, y + 128, w / 2 - 4, 42f, T("목록"))) a.go(from())
     }
     private fun resultBox() {
-        shade(); val u = a.ui; val m = s.me; val c = s.cfg; val (x, y) = panel(if (g.wideScreen) 332f else 372f); val w = min(330f, g.w - 32); val d = if (g.wideScreen) 8f else 0f; val cx = g.w / 2
+        shade(); val u = a.ui; val m = s.me; val c = s.cfg; val pw = min(if (g.wideScreen) 460f else 330f, g.w - 32); val (x, y) = panel(if (g.wideScreen) 348f else if (net != null) 372f else 422f, pw); val w = pw; val d = if (g.wideScreen) 8f else 0f; val cx = g.w / 2
         g.text(T(when { c.mode == Mode.Versus -> if (s.winner == 1) "이겼습니다!" else if (s.winner == 3) "비겼습니다" else "졌습니다"; c.mode == Mode.Sprint && m.phase == Phase.Done -> "다 지웠습니다!"; c.mode == Mode.Timed && m.phase == Phase.Done -> "시간 끝!"; c.mode == Mode.Four -> "이어 지우기 끝"; else -> "막혔습니다" }), cx, y + 34 - d, 20f, k.text, Al.C, 800)
-        val cnt = Store.counts(s); Deco.num(g, k, if (cnt || c.mode == Mode.Four) Store.show(c.mode, Store.value(s)) else if (c.mode == Mode.Sprint) I18n.f("{0}줄 남음", max(0, c.goal - m.lines)) else Store.time(m.tick), cx, y + 76 - d * 2, 38f, w - 40, if (rank == 1) k.accent else k.text, Al.C); if (rank == 1) g.text(T("새 기록!") + tag(), cx, y + 108 - d * 2, 14f, k.accent, Al.C, 700) else if (rank > 0) g.text(I18n.f("내 기록 {0}위", rank) + tag(), cx, y + 108 - d * 2, 13f, k.sub, Al.C, 600) else if (c.assist) g.text(T("어시스트로 둔 판"), cx, y + 108 - d * 2, 13f, k.sub, Al.C, 600)
+        val cnt = Store.counts(s); Deco.num(g, k, if (cnt || c.mode == Mode.Four) Store.show(c.mode, Store.value(s)) else if (c.mode == Mode.Sprint) I18n.f("{0}줄 남음", max(0, c.goal - m.lines)) else Store.time(m.tick), cx, y + 76 - d * 2, 38f, w - 40, if (rank == 1) k.accent else k.text, Al.C); if (ticket != null) { val q = dareResult(ticket); g.fit(I18n.f(if (q > 0) "도전장을 이겼습니다! (목표 {0})" else if (q == 0) "도전장과 똑같습니다! (목표 {0})" else "도전장 목표 {0} 에는 못 미쳤습니다", Store.show(c.mode, ticket.value.toDouble())) + tag(), cx, y + 108 - d * 2, 14f, w - 30, if (q >= 0) k.good else k.sub, Al.C, 700) } else if (rank == 1) g.text(T(if (day > 0) "이 날의 새 기록!" else "새 기록!") + tag(), cx, y + 108 - d * 2, 14f, k.accent, Al.C, 700) else if (rank > 0) g.text(I18n.f("내 기록 {0}위", rank) + tag(), cx, y + 108 - d * 2, 13f, k.sub, Al.C, 600) else if (c.assist) g.text(T("어시스트로 둔 판"), cx, y + 108 - d * 2, 13f, k.sub, Al.C, 600)
         val rows = listOf("점수" to Store.num(m.score), "줄" to half(m.halfLines), "조각" to "${m.pieces}", "1초에 놓은 조각" to String.format(java.util.Locale.US, "%.2f", m.pieces * 240.0 / max(1, m.tick)), "가장 길게 이어 지우기" to "${m.bestStreak}", "녹인 칸" to "${m.dissolved}", "울림 · 최고" to "${m.echoes} · ${m.bestEcho}", "능력 · 끼움" to "${m.skills} · ${m.tucks}"); val cw = (w - 52) / 2; val r0 = y + 136 - d * 3
         rows.forEachIndexed { i, r -> val rx = x + 18 + (i / 4) * (cw + 16); val ry = r0 + i % 4 * 25; g.fit(T(r.first), rx, ry, 12f, cw - g.measure(r.second, 13.5f, 700) - 6, k.sub); g.text(r.second, rx + cw, ry, 13.5f, k.text, Al.R, 700) }
-        if (saved && auto == null) g.fit(I18n.f("+{0} 코인 · 모두 {1}", Store.lastCoins, Store.num(Store.coins.toLong())), cx, r0 + 98 + 116, 13f, w - 40, k.accent, Al.C, 700)
-        val by = r0 + 98; if (net != null) { if (net.lost) g.fit(T(net.why), cx, by + 24, 15f, w - 40, k.sub, Al.C, 600) else if (u.button("again", x + 18, by, w - 36, 48f, T(if (again) "상대를 기다리는 중…" else if (net.foeReady) "상대가 다시 하자고 합니다 — 받기" else "다시 하기"), if (again) 2 else 1, 16f)) { again = true; net.ready() } } else if (u.button("again", x + 18, by, w - 36, 48f, T("다시 하기"), 1, 16f)) { new(); return }; if (u.button("watch", x + 18, by + 56, (w - 44) / 2, 42f, T("다시 보기"), if (file == null) 2 else 0)) file?.let { a.watch(it, from) }; if (u.button("quit", x + 26 + (w - 44) / 2, by + 56, (w - 44) / 2, 42f, T("나가기"))) a.go(from())
+        if (saved && auto == null) g.fit(I18n.f("+{0} 코인 · 모두 {1}", Store.lastCoins, Store.num(Store.coins.toLong())), cx, r0 + 98 + (if (g.wideScreen || net != null) 116 else 166), 13f, w - 40, k.accent, Al.C, 700)
+        val by = r0 + 98; if (net != null) { if (net.lost) g.fit(T(net.why), cx, by + 24, 15f, w - 40, k.sub, Al.C, 600) else if (u.button("again", x + 18, by, w - 36, 48f, T(if (again) "상대를 기다리는 중…" else if (net.foeReady) "상대가 다시 하자고 합니다 — 받기" else "다시 하기"), if (again) 2 else 1, 16f)) { again = true; net.ready() } } else if (u.button("again", x + 18, by, w - 36, 48f, T("다시 하기"), 1, 16f)) { new(); return }; val cols = if (g.wideScreen && net == null) 4 else 2; val bw = (w - 36 - 8 * (cols - 1)) / cols
+        fun bx(i: Int) = x + 18 + i % cols * (bw + 8)
+        fun yy(i: Int) = by + 56 + i / cols * 50
+        if (copied > 0) { copied -= u.dt; a.redraw() }; if (u.button("watch", bx(0), yy(0), bw, 42f, T("다시 보기"), if (file == null) 2 else 0, 14f)) file?.let { a.watch(it, false, from); return }; if (net == null) { if (u.button("review", bx(1), yy(1), bw, 42f, T("복기"), if (file == null) 2 else 0, 14f)) file?.let { a.watch(it, true, from); return }; if (u.button("dare", bx(2), yy(2), bw, 42f, T(if (copied > 0) "복사함 ✓" else "도전장"), if (canDare) 0 else 2, 14f)) copyDare() }; if (u.button("quit", bx(if (net == null) 3 else 1), yy(if (net == null) 3 else 1), bw, 42f, T("나가기"), 0, 14f)) a.go(from())
     }
     private fun tag() = if (s.cfg.assist) " · " + T("어시스트") else ""
     private fun replayBar() {
         val u = a.ui; val p = player!!; val w = min(380f, g.w - 24); val x = (g.w - w) / 2; val y = g.h - g.bottom - 58; g.round(x, y, w, 50f, 14f, alpha(k.panel, .96f)); g.frame(x, y, w, 50f, 14f, k.edge)
-        if (u.button("rp", x + 6, y + 6, 64f, 38f, T(if (p.ended) "처음부터" else if (rpPause) "계속" else "멈춤"), 1, 13f)) { if (p.ended) { p.seek(0); s = p.s; v.set(s.me); relayout(); acc = 0.0 } else rpPause = !rpPause }
-        val n = u.slider("seek", x + 86, y - 13, w - 176, "", "", s.me.tick.toFloat(), 0f, max(1f, p.r.ticks.toFloat()), 1f).toInt(); if (abs(n - s.me.tick) > 60 && u.down) { p.seek(n); if (p.s !== s) { s = p.s; v2 = s.foe?.let { BoardView(it, a, true, true) } }; v.set(s.me); acc = 0.0 }
+        if (u.button("rp", x + 6, y + 6, 64f, 38f, T(if (review?.view != null) "계속" else if (p.ended) "처음부터" else if (rpPause) "계속" else "멈춤"), 1, 13f)) { if (review?.view != null) { reviewOff(); rpPause = false } else if (p.ended) { p.seek(0); s = p.s; v.set(s.me); relayout(); acc = 0.0 } else rpPause = !rpPause }
+        val n = u.slider("seek", x + 86, y - 13, w - 176, "", "", s.me.tick.toFloat(), 0f, max(1f, p.r.ticks.toFloat()), 1f).toInt(); if (abs(n - s.me.tick) > 60 && u.down) { reviewOff(); p.seek(n); if (p.s !== s) { s = p.s; v2 = s.foe?.let { BoardView(it, a, true, true) } }; v.set(s.me); acc = 0.0 }
         if (u.button("sp", x + w - 74, y + 6, 68f, 38f, "×" + listOf("½", "1", "2", "4", "8")[speed], 0, 14f)) speed = (speed + 1) % 5
+    }
+    private fun reviewBar() {
+        val r = review ?: return; val was = r.open; val go: (Int) -> Unit = { reviewAt(it) }; val play = { reviewOff(); rpPause = false }; val on = { playOn() }
+        if (g.wideScreen) { val x = g.left + 8; r.draw(x, g.top + 104, max(150f, min(280f, slotX - x - 12)), true, go, play, on) } else { val w = min(380f, g.w - 24); r.draw((g.w - w) / 2, g.h - g.bottom - 64 - r.height(false), w, false, go, play, on) }
+        val ms = r.moments; if (ms != null && r.open) { val w = min(380f, g.w - 24); val x = (g.w - w) / 2 + 86; val y = g.h - g.bottom - 58 + 8; for (m in ms) g.dot(x + (w - 176) * m.tick / max(1, player!!.r.ticks), y, 2.6f, if (m.good) k.good else k.accent) }; if (was != r.open) relayout()
     }
     private var sixTab = 0
     private fun palette() {
@@ -360,6 +400,12 @@ class PlayScreen private constructor(a: App, private val cfg: Config, private va
         /** 단추 배치 바꾸기 화면: 멈춰 있는 판 위에서 */
         fun editor(a: App, from: () -> Screen) = PlayScreen(a, Config(mode = Mode.Endless, touch = true), from).apply { intro = false; st = St.Pause; s.me.load("ww........ss/wwtt.....sss/wttts.wwttss/wwtsssswwtts"); s.me.pips = 2; s.me.charge[1] = 18; s.me.charge[2] = 9; edit = Edit { a.go(from()) }; relayout() }
         private val SPEEDS = doubleArrayOf(.5, 1.0, 2.0, 4.0, 8.0); private val SK = arrayOf(Act.Water, Act.Wood, Act.Stone); private val SKN = arrayOf("기울이기", "뿌리내리기", "짓누르기")
-        fun modeName(c: Config) = when (c.mode) { Mode.Endless -> "끝없이"; Mode.Sprint -> "줄 빨리 지우기"; Mode.Timed -> "제한 시간"; Mode.Four -> if (c.challenge) "4와이드 도전" else "4와이드 연습"; Mode.Survive -> "버티기"; Mode.Puzzle -> "퍼즐"; Mode.Versus -> "대전"; Mode.Practice -> "연습장"; Mode.Quad -> "4칸 조각만"; Mode.Penta -> "5칸 조각만"; else -> "배우기" }
+        /** 오늘(또는 지난 날)의 판 */
+        fun day(a: App, day: Int, from: () -> Screen) = PlayScreen(a, Daily.of(day), from, null, day = day)
+        /** 받은 도전장: 같은 규칙 · 같은 조각 차례 */
+        fun dare(a: App, t: Ticket, from: () -> Screen) = PlayScreen(a, t.cfg.copy(assist = false), from, null, ticket = t)
+        /** 다시 보던 판의 지금 모습에서 연습장으로 이어 둠 */
+        fun goOn(a: App, at: Game, from: () -> Screen) = PlayScreen(a, at.cfg.copy(mode = Mode.Practice, gravity = Gravity.None, touch = false, assist = false, previews = max(1, Opt.previews)), from, null, begin = at)
+        fun modeName(c: Config) = when (c.mode) { Mode.Orders -> "주문"; Mode.Endless -> "끝없이"; Mode.Sprint -> "줄 빨리 지우기"; Mode.Timed -> "제한 시간"; Mode.Four -> if (c.challenge) "4와이드 도전" else "4와이드 연습"; Mode.Survive -> "버티기"; Mode.Puzzle -> "퍼즐"; Mode.Versus -> "대전"; Mode.Practice -> "연습장"; Mode.Quad -> "4칸 조각만"; Mode.Penta -> "5칸 조각만"; else -> "배우기" }
     }
 }

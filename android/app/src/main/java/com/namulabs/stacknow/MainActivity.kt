@@ -39,7 +39,7 @@ class App(var act: MainActivity) {
     val times = FloatArray(4096); val work = FloatArray(4096); val cpu = FloatArray(4096); var frames = 0
     init { ui.k = skin; ui.onClick = { sfx.play(Snd.Click); haptic.play(Hap.Click) } }
     fun go(s: Screen) { if (this::cur.isInitialized) cur.leave(); cur = s; fade = if (Opt.calm) 0f else .5f; ui.leave(); act.lock(s.fixed); redraw() }
-    fun watch(file: String, from: () -> Screen) { runCatching { go(PlayScreen(this, Store.open(file), from)) }.onFailure { sfx.play(Snd.Deny) } }
+    fun watch(file: String, review: Boolean = false, from: () -> Screen) { runCatching { go(PlayScreen(this, Store.open(file), from).also { if (review) it.openReview() }) }.onFailure { sfx.play(Snd.Deny) } }
     fun applyOptions() { Opt.save(); I18n.init(act, Opt.lang); skin = Opt.skin(act); ui.k = skin; sfx.sfx = Opt.sfx / 100f; sfx.music = Opt.music / 100f; Shop.sound(this); act.bars(); act.sensors(); redraw() }
     /** 한 줄 입력 창 (주소 · 이름) */
     fun ask(title: String, value: String, max: Int, done: (String) -> Unit) { val e = android.widget.EditText(act).apply { setText(value); setSelection(text.length); isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(max)) }; android.app.AlertDialog.Builder(act).setTitle(title).setView(e).setPositiveButton(android.R.string.ok) { _, _ -> done(e.text.toString().trim()); redraw() }.setNegativeButton(android.R.string.cancel, null).show() }
@@ -61,7 +61,7 @@ class GameView(act: MainActivity, val app: App) : View(act) {
     private var last = 0L; private var playTouch = false; private var finger = -1; private var edgeOn = false
     /** 시험(debug): 손가락 신호가 난 때 → 그 뒤 첫 그림이 화면으로 넘어간 때 */
     private var touchedAt = 0L; private var seenAt = 0L; val lag = ArrayList<Float>(); val drawLag = ArrayList<Float>()
-    init { app.redraw = { postInvalidateOnAnimation() }; isFocusable = true; isFocusableInTouchMode = true; keepScreenOn = false }
+    init { app.redraw = { postInvalidateOnAnimation() }; isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false; keepScreenOn = false }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { app.g.size(w, h, resources.displayMetrics.density); insets(rootWindowInsets); app.ui.cancel(); edgeOn = false; if (app.ready) { app.cur.resized(); edges() } }
     /** 게임 중에는 화면 옆을 쓸어도 뒤로 가지 않게 (판 옆 단추를 누르다 나가는 일이 없도록). 멈추면 원래대로 */
     private fun edges() { if (Build.VERSION.SDK_INT < 29 || width == 0) return; val on = (app.cur as? PlayScreen)?.playing == true; if (on == edgeOn) return; edgeOn = on; val e = (44 * resources.displayMetrics.density).toInt(); systemGestureExclusionRects = if (on) listOf(android.graphics.Rect(0, 0, e, height), android.graphics.Rect(width - e, 0, width, height)) else emptyList() }

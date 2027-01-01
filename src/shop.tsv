@@ -227,6 +227,10 @@ ach	mode1	plays.Sprint	10	80	서두르는 손	줄 빨리 지우기 10판 하기	
 ach	mode2	plays.Timed	10	80	시계와 함께	제한 시간 10판 하기	모드
 ach	mode3	plays.Four	10	80	좁은 길	4와이드 10판 하기	모드
 ach	mode4	plays.Survive	10	80	버티는 힘	버티기 10판 하기	모드
+ach	ord1	orders	10	120	첫 단골	주문 10개 마치기	모드
+ach	ord2	orders	100	500	소문난 가게	주문 100개 마치기	모드
+ach	day1	daily	1	50	오늘 한 판	오늘의 판 한 번 마치기	모드
+ach	day2	daily	7	250	일곱 날의 판	서로 다른 날의 판 일곱 번 마치기 (이어서 하지 않아도 됨)	모드
 ach	win1	wins	10	150	열 번의 승리	봇 대전에서 10번 이기기	모드
 ach	win2	wins	50	400	봇 사냥꾼	봇 대전에서 50번 이기기	모드
 ach	own1	owned	1	30	첫 쇼핑	상점에서 물건 하나 사기	수집

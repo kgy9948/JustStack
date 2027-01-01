@@ -22,8 +22,8 @@ namespace StackNow
         public static bool Ghost => Kit.GetBool("ghost", true); public static bool Smooth => Kit.GetBool("smooth", true); public static bool AutoPause => Kit.GetBool("autopause", true); public static bool Fps => Kit.GetBool("fps", false);
         public static float Sfx => (float)Kit.GetNum("sfx", 80) / 100; public static float Music => (float)Kit.GetNum("music", 45) / 100; public static int Previews => (int)Kit.GetNum("previews", 5);
         /// <summary>자주 읽는 값은 게임 중에 설정 파일을 다시 보지 않게 한 번만 읽어 둠</summary>
-        public static bool cGhost = true, cSmooth = true, cCalm, cPatterns; public static float cShake = 0.6f; public static bool cAssist; public static int cAssistN = 3;
-        public static void Cache() { cGhost = Ghost; cSmooth = Smooth; cCalm = Calm; cPatterns = Patterns; cShake = Calm ? 0 : Shake; cAssist = Assist; cAssistN = AssistCount; }
+        public static bool cGhost = true, cSmooth = true, cCalm, cPatterns; public static float cShake = 0.6f; public static bool cAssist; public static int cAssistN = 3; public static bool cGuard = true, cRival; public static bool Rival => Kit.GetBool("rival", false);
+        public static void Cache() { cGhost = Ghost; cSmooth = Smooth; cCalm = Calm; cPatterns = Patterns; cShake = Calm ? 0 : Shake; cAssist = Assist; cAssistN = AssistCount; cGuard = Kit.GetBool("guard", true); cRival = Rival; }
     }
 
     public sealed class Rec { public double Value; public long Score; public int Lines, Ticks; public DateTime When; public string Replay; }
@@ -47,7 +47,7 @@ namespace StackNow
         public static bool LowerBetter(Mode m) => m == Mode.Sprint || m == Mode.Versus;
         public static double ValueOf(Session s) { switch (s.Cfg.Mode) { case Mode.Sprint: case Mode.Survive: case Mode.Versus: return s.Me.Tick; case Mode.Four: return s.Me.BestStreak; default: return s.Me.Score; } }
         /// <summary>기록으로 칠 수 있는 판인가 (끝까지 했을 때만 치는 모드)</summary>
-        public static bool Counts(Session s) { var m = s.Cfg.Mode; if (m == Mode.Sprint) return s.Me.Phase == Phase.Done; if (m == Mode.Versus) return s.Winner == 1 && s.Cfg.Foe > 0; if (m == Mode.Four) return s.Cfg.Challenge && s.Me.BestStreak > 0; return (s.Cfg.Endless && s.Me.Score > 0) || m == Mode.Survive || (m == Mode.Timed && s.Me.Score > 0); }
+        public static bool Counts(Session s) { var m = s.Cfg.Mode; if (m == Mode.Sprint) return s.Me.Phase == Phase.Done; if (m == Mode.Versus) return s.Winner == 1 && s.Cfg.Foe > 0; if (m == Mode.Four) return s.Cfg.Challenge && s.Me.BestStreak > 0; return ((s.Cfg.Endless || m == Mode.Orders) && s.Me.Score > 0) || m == Mode.Survive || (m == Mode.Timed && s.Me.Score > 0); }
         public static string Show(Mode m, double v) => LowerBetter(m) || m == Mode.Survive ? Time((int)v) : m == Mode.Four ? I18n.F("{0}번", (int)v) : v.ToString("#,0");
         public static string Time(int ticks) { double s = ticks / (double)Spec.TicksPerSec; return (int)(s / 60) + ":" + (s % 60).ToString("00.00", System.Globalization.CultureInfo.InvariantCulture); }
 
@@ -61,17 +61,18 @@ namespace StackNow
         public static Rec Best(string key) => Top(key).FirstOrDefault();
 
         /// <summary>판이 끝남: 통계를 더하고, 다시 보기를 남기고, 다섯 손가락 안이면 기록에. 돌려주는 값 = 순위 (0 = 순위 밖)</summary>
-        public static int Finish(Session s, out string file)
+        public static int Finish(Session s, out string file, int day = 0, bool own = true)
         {
             file = null; var g = s.Me; var t = Sub("total"); void Add(string k, double v) { t[k] = (t.TryGetValue(k, out var o) && o is double d ? d : 0) + v; } void Max(string k, double v) { t[k] = Math.Max(t.TryGetValue(k, out var o) && o is double d ? d : 0, v); }
-            Add("plays", 1); Add("plays." + s.Cfg.Mode, 1); Add("ticks", g.Tick); Add("pieces", g.Pieces); Add("lines", g.HalfLines / 2.0); Add("melted", g.Dissolved); Add("echoes", g.Echoes); Add("skills", g.Skills); Add("tucks", g.Tucks); Add("cleans", g.Cleans); Max("streak", g.BestStreak); Max("echo", g.BestEcho); if (s.Winner == 1 && s.Cfg.Foe > 0) Max("foe", s.Cfg.Foe); if (s.Cfg.Mode == Mode.Versus) { if (s.Cfg.Foe == 0) Add(s.Winner == 1 ? "uwins" : s.Winner == 2 ? "uloss" : "udraw", 1); else if (s.Winner == 1) Add("wins", 1); }
+            Add("plays", 1); Add("plays." + s.Cfg.Mode, 1); Add("ticks", g.Tick); Add("pieces", g.Pieces); Add("lines", g.HalfLines / 2.0); Add("melted", g.Dissolved); Add("echoes", g.Echoes); Add("skills", g.Skills); Add("tucks", g.Tucks); Add("cleans", g.Cleans); if (g.Orders != null) Add("orders", g.Orders.Done); Max("streak", g.BestStreak); Max("echo", g.BestEcho); if (s.Winner == 1 && s.Cfg.Foe > 0) Max("foe", s.Cfg.Foe); if (s.Cfg.Mode == Mode.Versus) { if (s.Cfg.Foe == 0) Add(s.Winner == 1 ? "uwins" : s.Winner == 2 ? "uloss" : "udraw", 1); else if (s.Winner == 1) Add("wins", 1); }
             int rank = 0;
             try
             {
                 Directory.CreateDirectory(ReplayDir); file = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + ".snr"; Replay.From(s).Save(Path.Combine(ReplayDir, file));
             }
             catch (Exception e) { Kit.Log("다시 보기 저장 실패: " + e.Message); file = null; }
-            if (Counts(s))
+            if (day > 0) rank = FinishDay(s, day, file, Add);
+            else if (own && Counts(s))
             {
                 string key = s.Cfg.Key(); var l = Top(key); double v = ValueOf(s); bool low = LowerBetter(s.Cfg.Mode); int at = l.FindIndex(r => low ? v < r.Value : v > r.Value); if (at < 0) at = l.Count;
                 if (at < 5)
@@ -82,10 +83,20 @@ namespace StackNow
             }
             LastCoins = Catalog.Coins(g, s.Winner == 1); Coins += LastCoins; CheckAch(); Prune(); Save(); return rank;
         }
+        // ═══════════ 오늘의 판: 날마다 처음 한 값 · 가장 좋은 값 · 몇 번 했는지 ═══════════
+        public sealed class DayRec { public double First; public Rec Best; public int Tries; }
+        public static DayRec Day(int day, bool assist) { if (!Sub("daily").TryGetValue(day + (assist ? "a" : ""), out var o)) return null; var r = new DayRec { First = MiniJson.Num(o, -1, "f"), Tries = (int)Math.Max(1, Math.Min(99999, MiniJson.Num(o, 1, "n"))) }; double v = MiniJson.Num(o, -1, "v"); if (v >= 0) r.Best = new Rec { Value = v, Replay = MiniJson.Str(o, "r") }; return r; }
+        public static Rec DayBest(int day, bool assist) => Day(day, assist)?.Best;
+        static int FinishDay(Session s, int day, string file, Action<string, double> add)
+        {
+            var d = Sub("daily"); string k = day + (s.Cfg.Assist ? "a" : ""); var was = Day(day, s.Cfg.Assist); bool counts = Counts(s), low = LowerBetter(s.Cfg.Mode); double v = ValueOf(s); bool best = counts && (was?.Best == null || (low ? v < was.Best.Value : v > was.Best.Value));
+            if (counts && Day(day, false)?.Best == null && Day(day, true)?.Best == null) add("daily", 1);
+            d[k] = MiniJson.O("f", was != null ? was.First : counts ? v : -1, "n", (double)((was?.Tries ?? 0) + 1), "v", best ? v : was?.Best?.Value ?? -1, "r", best ? file : was?.Best?.Replay); return best ? 1 : 0;
+        }
         /// <summary>다시 보기: 기록에 걸린 것은 남기고, 나머지는 최근 40개만</summary>
         static void Prune()
         {
-            try { var keep = new HashSet<string>(Keys.SelectMany(Top).Select(r => r.Replay).Where(r => r != null)); foreach (var f in Directory.GetFiles(ReplayDir, "*.snr").Where(f => !keep.Contains(Path.GetFileName(f))).OrderByDescending(f => f).Skip(40)) File.Delete(f); } catch (Exception e) { Kit.Log("다시 보기 정리 실패: " + e.Message); }
+            try { var keep = new HashSet<string>(Keys.SelectMany(Top).Select(r => r.Replay).Concat(Sub("daily").Values.Select(v => MiniJson.Str(v, "r"))).Where(r => r != null)); foreach (var f in Directory.GetFiles(ReplayDir, "*.snr").Where(f => !keep.Contains(Path.GetFileName(f))).OrderByDescending(f => f).Skip(40)) File.Delete(f); } catch (Exception e) { Kit.Log("다시 보기 정리 실패: " + e.Message); }
         }
         public static double Total(string k) => Sub("total").TryGetValue(k, out var o) && o is double d ? d : 0;
         public static bool Done(string kind, int i) => Sub(kind).ContainsKey(i.ToString()); public static int DoneCount(string kind) => Sub(kind).Count; public static int PuzzlesDone(SetKind f) => Enumerable.Range(0, PuzzleList.All.Length).Count(i => PuzzleList.All[i].Set == f && Done("puzzle", i));

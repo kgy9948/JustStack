@@ -89,6 +89,7 @@ class Ui(val g: Gfx) {
         scroll[id] = s; g.c.save(); g.c.clipRect(x - 8, y, x + w + 8, y + h); clipY = y; clipB = y + h; if (mxs > 0) { val bh = h * h / content; bar = floatArrayOf(x + w + 1, y + (h - bh) * (s / mxs).coerceIn(0f, 1f), bh) } else bar = null; return y - s
     }
     private var bar: FloatArray? = null
+    fun scrollTop(id: String) { scroll[id] = 0f; vel = 0f }
     fun scrollEnd() { bar?.let { g.round(it[0], it[1], 3f, it[2], 1.5f, k.edge) }; g.c.restore(); clipY = -1f }
     /** 옆으로 넘기는 묶음 이름 줄. 높이 40 */
     fun row(id: String, x: Float, y: Float, w: Float, names: List<String>, v: Int): Int {

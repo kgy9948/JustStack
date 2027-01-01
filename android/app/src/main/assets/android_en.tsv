@@ -160,3 +160,5 @@ JustStack 이 아니거나 판이 다릅니다	This is not JustStack, or it is a
 보냄 {0} · 받을 줄 {1}	Sent {0} · Incoming {1}
 2 ~ 5칸 조각	2 to 5 cells
 2 ~ 6칸 조각	2 to 6 cells
+새 버전의 확인 값(SHA-256)을 찾지 못해 설치하지 않았습니다. 잠시 뒤 다시 해 주세요.	Not installed: the checksum (SHA-256) of the new version could not be found. Please try again later.
+받은 파일이 릴리스의 것과 달라 설치하지 않았습니다. 다시 받아 주세요.	Not installed: the downloaded file differs from the release. Please download it again.

@@ -29,6 +29,20 @@ namespace StackNow.Tests
                     Console.WriteLine($"bond{Spec.BondSize} skill{skill}: over {S(6)}/{N} pieces {p / N:0} lines {S(1) / N:0} | per 100 pieces: dissolves {S(7) / p * 100:0.0} cells {S(2) / p * 100:0.0} echoes {S(3) / p * 100:0.00} skills {S(4) / p * 100:0.0} slotopen {S(5) / p * 100:0.00}");
                 }
             }
+            else if (what == "orders")
+            {
+                foreach (var set in new[] { SetKind.Full, SetKind.Four, SetKind.Five, SetKind.Six }) foreach (double care in new[] { -1.0, 0.0, 1.0 })
+                {
+                    const int N = 12; var r = new double[N][]; var made = new int[5]; var miss = new int[5];
+                    Parallel.For(0, N, Par, s =>
+                    {
+                        var c = Config.For(Mode.Orders); c.Set = set; c.Gravity = GravityKind.None; c.Seed = (ulong)(s + 1); var g = new Game(c); g.Begin(); var a = new Assist(); var b = new Bot(3, 1) { PaceTicks = 0 }; var rnd = new Random(s);
+                        while (g.Phase < Phase.Over && g.Pieces < 500) { var was = new[] { g.Orders.Now[0].T, g.Orders.Now[1].T }; if (care >= 0 && g.Phase == Phase.Play) Program.OrderMove(g, a, care, rnd); else b.Step(g); g.Step(); foreach (var e in g.Events) if (e.T == Ev.OrderDone) System.Threading.Interlocked.Increment(ref made[(int)was[e.A]]); else if (e.T == Ev.OrderMiss) System.Threading.Interlocked.Increment(ref miss[(int)was[e.A]]); g.Events.Clear(); }
+                        r[s] = new double[] { g.Pieces, g.Orders.Done, g.Orders.Missed, g.Score, g.Phase == Phase.Over ? 1 : 0 };
+                    });
+                    double S(int i) => r.Sum(x => x[i]) / N; Console.WriteLine($"{set} care {care}: pieces {S(0):0} done {S(1):0.0} missed {S(2):0.0} score {S(3):0} over {S(4) * N}/{N} | " + string.Join(" ", Enumerable.Range(0, 5).Select(i => (Ask)i + " " + made[i] + "/" + (made[i] + miss[i]))));
+                }
+            }
             else if (what == "four")
             {
                 var st = new int[24];

@@ -10,7 +10,7 @@ using C4 = SharpDX.Mathematics.Interop.RawColor4;
 
 namespace StackNow
 {
-    public sealed class PlayScreen : Screen
+    public sealed partial class PlayScreen : Screen
     {
         enum St { Count, Run, Pause, End }
         public Session S; public BoardView V, V2; readonly Config _cfg; readonly Screen _from; Player _p; St _st; double _acc, _count; long _last; float _endT; int _rank; string _file; bool _saved, _settings;
@@ -74,15 +74,15 @@ namespace StackNow
 
         void New()
         {
-            var c = _cfg.Mode == Mode.Puzzle || _cfg.Mode == Mode.Lesson ? _cfg : _cfg.Clone(); if (S != null && _cfg.Mode != Mode.Puzzle && _cfg.Mode != Mode.Lesson) { c = Store.Ready(_cfg); }
-            Opt.Speeds(c); if (_net != null) { S = _net.S; _again = false; _menu = false; } else S = new Session(c); if (_two) { var f = S.Start.Clone(); f.Fade = false; S.Foe = new Game(f); S.Foe.Begin(); _down2.Clear(); } Pz?.Apply(S.Me); Ls?.Apply(S.Me); if (_cfg.Mode == Mode.Practice) S.Me.FreeHold = true; if (CanUndo) S.Recording = false;
+            var c = _cfg.Mode == Mode.Puzzle || _cfg.Mode == Mode.Lesson ? _cfg : _cfg.Clone(); if (S != null && !Same && _cfg.Mode != Mode.Puzzle && _cfg.Mode != Mode.Lesson) { c = Store.Ready(_cfg); }
+            Opt.Speeds(c); if (_net != null) { S = _net.S; _again = false; _menu = false; } else S = new Session(c); if (_two) { var f = S.Start.Clone(); f.Fade = false; S.Foe = new Game(f); S.Foe.Begin(); _down2.Clear(); } if (_start != null) S.Me = _start.Clone(c); Pz?.Apply(S.Me); Ls?.Apply(S.Me); if (_cfg.Mode == Mode.Practice) S.Me.FreeHold = true; if (CanUndo) S.Recording = false;
             _run = new AssistRun(S); _aKey = 0; _aPiece = _born = _mine = -1; _click = 0; Unpick(); if (Aid && !Kit.GetBool("assist.seen", false)) _intro = true; S.Me.Events.Clear(); Bind(); _undo.Clear(); _undoAt = -1; _acc = 0; _endT = 0; _rank = 0; _saved = false; _solved = _failed = false; _hint = false; _last = App.Now;
-            _st = CanUndo || Auto != null ? St.Run : St.Count; _count = _net != null ? 3 : 1.5; Snap(); A.Audio.MusicOn = true; A.Audio.Tension = 0;
+            _st = CanUndo || Auto != null ? St.Run : St.Count; _count = _net != null ? 3 : 1.5; _hardAt = -1; _copied = 0; FindRival(); Snap(); A.Audio.MusicOn = true; A.Audio.Tension = 0;
         }
         void Bind() { if (_p != null) S = _p.S; if (V == null) V = new BoardView(S.Me); else V.SetGame(S.Me); V.Mute = false; V.OnEvent = Heard; if (S.Foe != null) { if (V2 == null) V2 = new BoardView(S.Foe) { Mute = !_two, Small = !_two }; else V2.SetGame(S.Foe); } else V2 = null; }
         void Heard(Event e) { if (e.T == Ev.Over) A.Audio.Play(Snd.Over); }
         public override void Enter() { _last = App.Now; A.Audio.MusicOn = true; }
-        public override void Leave() { A.Audio.MusicOn = false; if (_net != null) { if (!S.Ended) { S.GiveUp(); _net.Pump(MySpeed()); } _net.Link.Dispose(); } }
+        public override void Leave() { A.Audio.MusicOn = false; _moStop = true; if (_net != null) { if (!S.Ended) { S.GiveUp(); _net.Pump(MySpeed()); } _net.Link.Dispose(); } }
         void Snap() { if (!CanUndo || S.Me.Pieces == _undoAt || S.Me.Phase != Phase.Play || !S.Me.HasPiece) return; _undoAt = S.Me.Pieces; _undo.Add(S.Me.Clone()); if (_undo.Count > 300) _undo.RemoveAt(0); }
         void Undo()
         {
@@ -96,12 +96,12 @@ namespace StackNow
             double dt = App.Sec(now - _last); _last = now; if (_net != null && NetPump()) return; if (dt <= 0) return; if (dt > 0.25 && _net == null) dt = 0.25;
             if (_intro) return; if (_st == St.Count) { int a = (int)Math.Ceiling(_count * 2); _count -= dt; if (_count <= 0) { _st = St.Run; A.Audio.Play(Snd.Go); foreach (var h in _held) S.Press(h); } else if ((int)Math.Ceiling(_count * 2) != a) A.Audio.Play(Snd.Count); return; }
             if (_st != St.Run) return;
-            if (_p != null) { if (_rpPause) return; _acc += dt * Spec.TicksPerSec * Speeds[_speed]; while (_acc >= 1) { _acc--; if (!_p.Ended) _p.Step(); } return; }
+            if (_p != null) { if (_view != null) { StepView(dt); return; } if (_rpPause) return; _acc += dt * Spec.TicksPerSec * Speeds[_speed]; while (_acc >= 1) { _acc--; if (!_p.Ended) _p.Step(); } return; }
             if (_solved || _failed) { _acc = 0; return; }
             _acc += dt * Spec.TicksPerSec;
             while (_acc >= 1)
             {
-                _acc--; if (S.Ended) continue; Auto?.Step(S.Me); _run.Pump(); S.Step(); if (CanUndo) { Snap(); Judge(); if (_solved || _failed) break; }
+                _acc--; if (S.Ended) continue; Auto?.Step(S.Me); _run.Pump(); S.Step(); Born(); StepRival(); if (CanUndo) { Snap(); Judge(); if (_solved || _failed) break; }
             }
         }
         /// <summary>상대와 주고받기 (화면마다 · 키를 누를 때마다). 상대가 연 새 판으로 바뀌었으면 true</summary>
@@ -119,19 +119,22 @@ namespace StackNow
             if (ok) { _solved = true; Store.MarkDone(Pz != null ? "puzzle" : "lesson", _cfg.Index); A.Audio.Play(Snd.Win); } else if ((Pz != null || Ls != null) && g.Phase >= Phase.Over) { _failed = true; A.Audio.Play(Snd.Deny); }
         }
         void Advance(long now) => Update(now);
+        // 저절로 굳은 바로 뒤의 '바로 내리기'는 앞 조각에 쓰려던 것일 때가 많아 잠깐 받지 않음 (스스로 내린 다음 조각은 바로 받음)
+        int _hardAt = -1; void Born() { var m = S.Me; if (m.Pieces != _born) { _born = m.Pieces; _bornAt = App.Now; } }
+        bool Early() => Opt.cGuard && S.Me.Pieces > 0 && S.Me.Pieces == _born && _hardAt != S.Me.Pieces - 1 && _mine != S.Me.Pieces - 1 && S.Cfg.Gravity != GravityKind.None && App.Sec(App.Now - _bornAt) < 0.13;
 
         readonly HashSet<Act> _held = new HashSet<Act>();
         void Do(int act, bool down, long now)
         {
             Advance(now);
-            if (act < 12) { var a = (Act)act; if (down) _held.Add(a); else _held.Remove(a); if (_p != null || _st != St.Run || _solved || _failed) { if (!down && _p == null) S.Release(a); return; } if (down) { _run.Stop(); S.Press(a); if (Aid) { _byKey = true; if (a >= Act.Cw && a <= Act.Flip && S.Me.HasPiece) Formed(); } } else S.Release(a); if (CanUndo) { Snap(); Judge(); } return; }
+            if (act < 12) { var a = (Act)act; if (down) _held.Add(a); else _held.Remove(a); if (_p != null || _st != St.Run || _solved || _failed) { if (!down && _p == null) S.Release(a); return; } if (down && a == Act.Hard) { if (Early()) return; _hardAt = S.Me.Pieces; } if (down) { _run.Stop(); S.Press(a); if (Aid) { _byKey = true; if (a >= Act.Cw && a <= Act.Flip && S.Me.HasPiece) Formed(); } } else S.Release(a); if (CanUndo) { Snap(); Judge(); } return; }
             if (act == Input.Undo && down) Undo();
             if (act == Input.Restart) { _restartHeld = down; if (down && CanUndo) { _restartHeld = false; New(); } }
         }
         public override bool KeyDown(Keys k, long now)
         {
             bool play = (_st == St.Run || _st == St.Count) && !(S.Ended && _p == null && !CanUndo); if (_intro) return false; if (k == Keys.None) return play;
-            if (_p != null) { if (k == Keys.Space) { _rpPause = !_rpPause; return true; } if (k == Keys.Left) { Seek(S.Me.Tick - 1200); return true; } if (k == Keys.Right) { Seek(S.Me.Tick + 1200); return true; } return false; }
+            if (_p != null) { if (k == Keys.Space) { if (_view != null) { Unview(); _rpPause = false; } else _rpPause = !_rpPause; return true; } if (k == Keys.Left) { Unview(); Seek(S.Me.Tick - 1200); return true; } if (k == Keys.Right) { Unview(); Seek(S.Me.Tick + 1200); return true; } return false; }
             if (_menu) return false; if (_two) { int b = Input.Find2(k); if (b >= 0) { if (play) Do2(b, true, now); return true; } }
             int a = Input.Find(k); if (a == Input.Pause && play && !_solved) { Pause(); return true; } if (!play) return false; if ((_solved || _failed) && a != Input.Undo && a != Input.Restart) return false;
             if (a >= 0) { Do(a, true, now); return true; } return k != Keys.Escape;
@@ -150,7 +153,7 @@ namespace StackNow
         void Seek(int t) { _p.SeekTo(Math.Max(0, t)); Bind(); _acc = 0; }
         void Finish()
         {
-            _saved = true; if (_p != null || CanUndo || Auto != null || _two) { if (_two) A.Audio.Play(Snd.Win); return; } _rank = Store.Finish(S, out _file); if (S.Winner == 1 || S.Me.Phase == Phase.Done) A.Audio.Play(Snd.Win); if (_two) _rank = 0;
+            _saved = true; if (_p != null || CanUndo || Auto != null || _two) { if (_two) A.Audio.Play(Snd.Win); return; } _rank = Store.Finish(S, out _file, _daily, _ticket == null); if (S.Winner == 1 || S.Me.Phase == Phase.Done) A.Audio.Play(Snd.Win); if (_two) _rank = 0;
         }
 
         // ═══════════ 그리기 ═══════════
@@ -158,21 +161,22 @@ namespace StackNow
         {
             if (_restartHeld) { _hold += dt / 0.5f; if (_hold >= 1) { _hold = 0; _restartHeld = false; New(); } } else _hold = Math.Max(0, _hold - dt * 4);
             bool modal = _st == St.Pause || _st == St.End || _menu || _intro || ((_solved || _failed) && _endT > 0.5f); U.Disabled = modal;
-            var g = S.Me; bool vs = S.Foe != null; float bottom = H - 34, cell = Math.Min((H - 96) / 24.4f, (W - 560) / Math.Max(12, g.W)); float cx = _two ? W / 2 - Math.Min(W * 0.21f, 230) : vs ? W * 0.40f : W / 2; if (_two) cell = Math.Min(cell, (Math.Min(W * 0.42f, 460) - 44) / g.W);
+            var g = S.Me; bool rev = _p != null && _rtab == 1, vs = S.Foe != null && !rev || _rival != null; float low = _p != null ? 62 : 0, bottom = H - 34 - low, cell = Math.Min((H - 96 - low) / 24.4f, (W - 560) / Math.Max(12, g.W)); float cx = _two ? W / 2 - Math.Min(W * 0.21f, 230) : vs ? W * 0.40f : W / 2; if (_two) cell = Math.Min(cell, (Math.Min(W * 0.42f, 460) - 44) / g.W);
             V.Place(G, cx, bottom, cell); A.Tiles.Prepare(G, K, (int)Math.Round(V.Cell * G.S), Opt.cPatterns); V.Events(A);
             if (_cfg.Mode == Mode.Four) Walls();
-            AidMouse(); V.Draw(A, dt); A.Audio.Tension += ((float)Math.Max(0, Math.Min(1, (g.TopRow() - 3) / 14f)) - A.Audio.Tension) * Math.Min(1, dt * 1.5f);
+            AidMouse(); ShowSpot(); V.Draw(A, dt); V.Warm(G, K); A.Audio.Tension += ((float)Math.Max(0, Math.Min(1, (g.TopRow() - 3) / 14f)) - A.Audio.Tension) * Math.Min(1, dt * 1.5f);
             Next(cx); float side = Math.Max(V.Bw / 2 + 40, 165 + 24); LeftPanel(cx - side); float rx = cx + side + 4;
             if (_two)
             {
                 float cb = W - cx; var main = A.Tiles; V2.Place(G, cb, bottom, cell); V2.Events(A); V2.Draw(A, dt); _hud = S.Foe; _hv = V2; Next(cb); LeftPanel(cb + side + 176); _hud = null; _hv = null; A.Tiles = main; G.Text(T("왼쪽 · 키보드"), cx, V.Y + 20, 13, K.Sub, Al.Center, 600); G.Text(T(Input.PadOn ? "오른쪽 · 게임패드 · 숫자판" : "오른쪽 · 숫자판"), cb, V.Y + 20, 13, K.Sub, Al.Center, 600);
             }
+            else if (_rival != null) DrawRival(rx, bottom);
             else if (vs)
             {
                 float c2 = V.Cell * 0.62f; V2.Place(G, rx + 170 + c2 * S.Foe.W / 2, bottom - 40, c2); var main = A.Tiles; A.Tiles = A.Tiles2; A.Tiles.Prepare(G, K, (int)Math.Round(V2.Cell * G.S), Opt.cPatterns); V2.Events(A); V2.Draw(A, dt); A.Tiles = main;
                 G.TextFit(_net != null ? _net.Link.Peer + (_net.PingMs >= 0 ? "  " + _net.PingMs + " ms" : "") : I18n.F("컴퓨터 {0}단계", _cfg.Foe), V2.X + V2.Bw / 2, V2.Y + 24, 14, 200, K.Sub, Al.Center, 600);
             }
-            if (_cfg.Mode == Mode.Practice && _p == null) PracticePanel(rx); else if (Ls != null) LessonPanel(rx); else if (!_two) Stats(rx, vs ? 150 : 210);
+            if (_p != null) { ReviewPanel(rx); if (A.Cur != this) return; } else if (_cfg.Mode == Mode.Practice) PracticePanel(rx); else if (Ls != null) LessonPanel(rx); else if (!_two) Stats(rx, vs ? 150 : 210);
             if (_p != null) ReplayBar();
             if (_st == St.Count) { int n = (int)Math.Ceiling(_count * 2); G.Text(n > 0 ? n.ToString() : "", cx, V.Y - V.Bh * 0.55f, 72, K.Text, Al.Center, 800); }
             if (_restartHeld && _net != null) _restartHeld = false; if (_hold > 0.02f) { G.Round(cx - 90, H / 2 - 40, 180, 80, 14, Gfx.A(K.Panel, 0.95f)); G.Arc(cx - 56, H / 2, 18, _hold, K.Accent, 5); G.Text(T("다시 시작"), cx - 26, H / 2, 15, K.Text, Al.Left, 600); }
@@ -190,14 +194,14 @@ namespace StackNow
 Game _hud; BoardView _hv; string Lab(Act a) => _hud != null ? Input.Label2(a) : Input.Label(a);
         void Next(float cx)
         {
-            var g = _hud ?? S.Me; int n = Math.Min(S.Cfg.Mode == Mode.Puzzle || S.Cfg.Mode == Mode.Lesson ? 7 : S.Cfg.Previews, g.Queue.Count); float w = Math.Max((_hv ?? V).Bw + 20, 330), y = Math.Max(30, V.Y - V.Bh - V.Cell * 2.3f - 24), x = cx - w / 2; if (S.Cfg.Previews == 0 && n == 0) return;
+            var g = _hud ?? _view ?? S.Me; int n = Math.Min(S.Cfg.Mode == Mode.Puzzle || S.Cfg.Mode == Mode.Lesson ? 7 : S.Cfg.Previews, g.Queue.Count); float w = Math.Max((_hv ?? V).Bw + 20, 330), y = Math.Max(30, V.Y - V.Bh - V.Cell * 2.3f - 24), x = cx - w / 2; if (S.Cfg.Previews == 0 && n == 0) return;
             G.Round(x, y - 25, w, 50, 14, Gfx.A(K.Panel, 0.92f)); G.Frame(x, y - 25, w, 50, 14, K.Edge); float slot = (w - 52) / Math.Max(5, n); G.Text(T("다음"), x + 24, y, 12, K.Sub, Al.Center, 700);
             for (int i = 0; i < n; i++) A.Tiles.Piece(G, g.Queue[i], x + 48 + (i + 0.5f) * slot, y, Math.Min(i == 0 ? 14 : 11.5f, (slot - 5) / Spec.Wide[g.Queue[i].Shape]), i == 0 ? 1 : Math.Max(0.45f, 0.9f - i * 0.1f));
         }
 
         void LeftPanel(float right)
         {
-            var g = _hud ?? S.Me; float w = 176, x = right - w, y = 96; 
+            var g = _hud ?? _view ?? S.Me; float w = 176, x = right - w, y = 96; 
             if (!S.Cfg.NoHold)
             {
                 G.Text(T("홀드"), x, y - 14, 13, K.Sub, Al.Left, 700); G.Text(Lab(Act.Hold), x + w, y - 14, 12, K.Sub, Al.Right);
@@ -234,10 +238,10 @@ Game _hud; BoardView _hv; string Lab(Act a) => _hud != null ? Input.Label2(a) : 
         }
 
         void Row(float x, ref float y, float w, string name, string val, bool big = false) { G.Text(T(name), x, y, 12.5f, K.Sub, Al.Left, 600); if (big) { y += 28; Deco.Num(G, K, val, x, y, 32, w, K.Text); y += 40; } else { G.Text(val, x + w, y, 15, K.Text, Al.Right, 700); y += 26; } }
-        public static string ModeName(Config c) { switch (c.Mode) { case Mode.Endless: return "끝없이"; case Mode.Sprint: return "줄 빨리 지우기"; case Mode.Timed: return "제한 시간"; case Mode.Four: return c.Challenge ? "4와이드 도전" : "4와이드 연습"; case Mode.Survive: return "버티기"; case Mode.Puzzle: return "퍼즐"; case Mode.Versus: return "대전"; case Mode.Practice: return "연습장"; case Mode.Quad: return "4칸 조각만"; case Mode.Penta: return "5칸 조각만"; default: return "배우기"; } }
+        public static string ModeName(Config c) { switch (c.Mode) { case Mode.Endless: return "끝없이"; case Mode.Sprint: return "줄 빨리 지우기"; case Mode.Timed: return "제한 시간"; case Mode.Four: return c.Challenge ? "4와이드 도전" : "4와이드 연습"; case Mode.Survive: return "버티기"; case Mode.Puzzle: return "퍼즐"; case Mode.Versus: return "대전"; case Mode.Practice: return "연습장"; case Mode.Quad: return "4칸 조각만"; case Mode.Penta: return "5칸 조각만"; case Mode.Orders: return "주문"; default: return "배우기"; } }
         void Stats(float x, float w)
         {
-            var g = _hud ?? S.Me; var c = _cfg; float y = 96; G.TextFit(Menu.Title(c), x, y, 19, w, K.Text, Al.Left, 800); y += 34; string time = Store.Time(g.Tick);
+            var g = _hud ?? _view ?? S.Me; var c = _cfg; float y = _top; G.TextFit(Menu.Title(c), x, y, 19, w, K.Text, Al.Left, 800); if (_daily > 0 || _ticket != null) { y += 24; G.TextFit(_ticket != null ? I18n.F("도전장 목표 {0}", Store.Show(c.Mode, _ticket.Value)) : I18n.F("{0} 오늘의 판", DailyScreen.Nice(Daily.Date(_daily), false)), x, y, 13.5f, w, K.Accent, Al.Left, 700); } y += 34; string time = Store.Time(g.Tick);
             switch (c.Mode)
             {
                 case Mode.Sprint: Row(x, ref y, w, "남은 줄", Math.Max(0, c.Goal - g.HalfLines / 2f).ToString("0.#"), true); Row(x, ref y, w, "시간", time, true); break;
@@ -245,15 +249,16 @@ Game _hud; BoardView _hv; string Lab(Act a) => _hud != null ? Input.Label2(a) : 
                 case Mode.Four: Row(x, ref y, w, "이어 지우기", g.Streak.ToString(), true); if (c.Challenge) { G.Text(T("쉼"), x, y, 12.5f, K.Sub, Al.Left, 600); for (int i = 0; i < 3; i++) G.Dot(x + w - 12 - i * 22, y, 7, i < g.Rests ? K.Accent : K.Edge); y += 26; } Row(x, ref y, w, "최고", g.BestStreak.ToString()); break;
                 case Mode.Survive: Row(x, ref y, w, "버틴 시간", time, true); G.Round(x, y, w, 6, 3, K.Edge); G.Round(x, y, w * g.RiseLeft / Math.Max(1, g.RiseTotal), 6, 3, K.Bad); G.Text(T("다음 줄이 올라올 때까지"), x, y + 18, 11.5f, K.Sub); y += 44; Row(x, ref y, w, "점수", g.Score.ToString("#,0")); break;
                 case Mode.Versus: Row(x, ref y, w, "시간", time, true); Row(x, ref y, w, "보낸 줄", g.SentTotal.ToString()); Row(x, ref y, w, "받을 줄", g.Incoming.Sum().ToString()); break;
+                case Mode.Orders: Row(x, ref y, w, "점수", g.Score.ToString("#,0"), true); Orders(x, ref y, w, g); Row(x, ref y, w, "단계", g.Level.ToString()); break;
                 case Mode.Puzzle: Row(x, ref y, w, "퍼즐", Puzzles.Place(c.Index), true); G.Para(T(Puzzles.Hint(Pz.Kind)), x, y - 6, w, 13.5f, K.Sub); y += G.ParaHeight(T(Puzzles.Hint(Pz.Kind)), w, 13.5f) + 12; Row(x, ref y, w, "남은 조각", (g.Queue.Count + (g.HasPiece ? 1 : 0) + g.Slots.Count(s => s.Full)).ToString()); if (U.Button("undo", x, y, w, 36, T("되돌리기") + "  " + Input.Label(Input.Undo), 0, 13)) Undo(); y += 42; if (U.Button("re", x, y, w, 36, T("처음부터") + "  " + Input.Label(Input.Restart), 0, 13)) New(); y += 42; if (U.Button("hint", x, y, w, 36, _hint ? "답 숨기기" : "답 한 수 보기", 0, 13)) _hint = !_hint; if (_hint) HintMove(x, y + 44, w); return;
                 default: Row(x, ref y, w, "점수", g.Score.ToString("#,0"), true); Row(x, ref y, w, "단계", g.Level.ToString()); break;
             }
             if (c.Mode != Mode.Sprint) Row(x, ref y, w, "줄", (g.HalfLines / 2f).ToString("0.#")); if (c.Endless) Row(x, ref y, w, "시간", time); Row(x, ref y, w, "조각", g.Pieces.ToString()); if (c.Mode != Mode.Four) Row(x, ref y, w, "이어 지우기", g.Streak.ToString());
             if (g.Tick > 480) Row(x, ref y, w, "1초에 놓은 조각", (g.Pieces * 240.0 / g.Tick).ToString("0.00")); if (S.Cfg.GrainOn) { Row(x, ref y, w, "녹인 칸", g.Dissolved.ToString()); Row(x, ref y, w, "울림", g.Echoes.ToString()); }
-            if (_best == null) { var q = c.Clone(); q.Assist = S.Cfg.Assist || Aid; _best = Store.Best(q.Key()) ?? new Rec { Value = -1 }; } if (_best.Value >= 0) { y += 8; G.Line(x, y - 8, x + w, y - 8, K.Edge); y += 8; Row(x, ref y, w, "내 최고 기록", Store.Show(c.Mode, _best.Value)); }
+            if (_best == null) { var q = c.Clone(); q.Assist = S.Cfg.Assist || Aid; _best = (_daily > 0 ? Store.DayBest(_daily, q.Assist) : _ticket != null ? null : Store.Best(q.Key())) ?? new Rec { Value = -1 }; } if (_best.Value >= 0) { y += 8; G.Line(x, y - 8, x + w, y - 8, K.Edge); y += 8; Row(x, ref y, w, _daily > 0 ? "이 날의 최고" : "내 최고 기록", Store.Show(c.Mode, _best.Value)); }
             string v = Menu.VariantText(S.Cfg); if (v.Length > 0) G.Para(v, x, y, w, 12, K.Sub);
         }
-        Rec _best;
+        Rec _best; float _top = 96;
         void HintMove(float x, float y, float w)
         {
             // 처음 상태에서 답대로 온 만큼의 다음 수
@@ -296,8 +301,8 @@ Game _hud; BoardView _hv; string Lab(Act a) => _hud != null ? Input.Label2(a) : 
         // ── 다시 보기 ──
         void ReplayBar()
         {
-            float w = 560, x = W / 2 - w / 2, y = H - 74; G.Round(x, y, w, 56, 16, Gfx.A(K.Panel, 0.97f)); G.Frame(x, y, w, 56, 16, K.Edge); if (U.Button("rp", x + 10, y + 10, 64, 36, _p.Ended ? "처음부터" : _rpPause ? "계속" : "멈춤", 1, 13)) { if (_p.Ended) { Seek(0); _rpPause = false; } else _rpPause = !_rpPause; }
-            float bx = x + 88, bw = w - 330; float v = S.Me.Tick; G.Round(bx, y + 25, bw, 6, 3, K.Edge); G.Round(bx, y + 25, bw * v / Math.Max(1, _p.R.Ticks), 6, 3, K.Accent); if (U.Down && U.Mx >= bx && U.Mx <= bx + bw && U.My > y + 8 && U.My < y + 48) { int t = (int)((U.Mx - bx) / bw * _p.R.Ticks); if (Math.Abs(t - S.Me.Tick) > 60) Seek(t); }
+            float w = 560, x = W / 2 - w / 2, y = H - 74; G.Round(x, y, w, 56, 16, Gfx.A(K.Panel, 0.97f)); G.Frame(x, y, w, 56, 16, K.Edge); if (U.Button("rp", x + 10, y + 10, 64, 36, _view != null ? "계속" : _p.Ended ? "처음부터" : _rpPause ? "계속" : "멈춤", 1, 13)) { if (_view != null) { Unview(); _rpPause = false; } else if (_p.Ended) { Seek(0); _rpPause = false; } else _rpPause = !_rpPause; }
+            float bx = x + 88, bw = w - 330; float v = S.Me.Tick; G.Round(bx, y + 25, bw, 6, 3, K.Edge); G.Round(bx, y + 25, bw * v / Math.Max(1, _p.R.Ticks), 6, 3, K.Accent); if (U.Down && U.Mx >= bx && U.Mx <= bx + bw && U.My > y + 8 && U.My < y + 48) { int t = (int)((U.Mx - bx) / bw * _p.R.Ticks); if (Math.Abs(t - S.Me.Tick) > 60) { Unview(); Seek(t); } } if (_mo != null) foreach (var m in _mo) G.Dot(bx + bw * m.Tick / Math.Max(1, _p.R.Ticks), y + 17, 3, m.Good ? K.Good : K.Accent);
             G.Text(Store.Time((int)v), bx + bw + 10, y + 28, 12.5f, K.Sub); if (U.Choice("sp", x + w - 178, y + 8, 172, null, new[] { "½", "1", "2", "4", "8" }, ref _speed, 32)) { }
         }
 
@@ -320,14 +325,14 @@ Game _hud; BoardView _hv; string Lab(Act a) => _hud != null ? Input.Label2(a) : 
             Shade(); var g = S.Me; var c = _cfg; float w = 460, h = 430, x = W / 2 - w / 2, y = H / 2 - h / 2; G.Round(x, y, w, h, 20, K.Panel); G.Frame(x, y, w, h, 20, _rank == 1 ? K.Accent : K.Edge, _rank == 1 ? 2 : 1);
             string t = _two ? (S.Winner == 1 ? "왼쪽이 이겼습니다!" : S.Winner == 2 ? "오른쪽이 이겼습니다!" : "비겼습니다") : c.Mode == Mode.Versus ? (S.Winner == 1 ? "이겼습니다!" : S.Winner == 3 ? "비겼습니다" : "졌습니다") : c.Mode == Mode.Sprint ? (g.Phase == Phase.Done ? "다 지웠습니다!" : "막혔습니다") : c.Mode == Mode.Timed && g.Phase == Phase.Done ? "시간 끝!" : c.Mode == Mode.Four ? "이어 지우기 끝" : "막혔습니다"; G.Text(T(t), W / 2, y + 40, 25, K.Text, Al.Center, 800);
             string tag = S.Cfg.Assist ? " · " + T("어시스트") : ""; bool cnt = Store.Counts(S); Deco.Num(G, K, cnt || c.Mode == Mode.Four ? Store.Show(c.Mode, Store.ValueOf(S)) : c.Mode == Mode.Sprint ? I18n.F("{0}줄 남음", Math.Max(0, c.Goal - g.Lines)) : Store.Time(g.Tick), W / 2, y + 88, 42, w - 50, _rank == 1 ? K.Accent : K.Text, Al.Center);
-            if (_rank == 1) G.Text(T("새 기록!") + tag, W / 2, y + 124, 15, K.Accent, Al.Center, 700); else if (_rank > 0) G.Text(I18n.F("내 기록 {0}위", _rank) + tag, W / 2, y + 124, 14, K.Sub, Al.Center, 600); else if (S.Cfg.Assist) G.Text(T("어시스트로 둔 판"), W / 2, y + 124, 14, K.Sub, Al.Center, 600);
+            if (_ticket != null) { int q = DareResult(); G.TextFit(I18n.F(q > 0 ? "도전장을 이겼습니다! (목표 {0})" : q == 0 ? "도전장과 똑같습니다! (목표 {0})" : "도전장 목표 {0} 에는 못 미쳤습니다", Store.Show(c.Mode, _ticket.Value)) + tag, W / 2, y + 124, 15, w - 40, q >= 0 ? K.Good : K.Sub, Al.Center, 700); } else if (_rank == 1) G.Text(T(_daily > 0 ? "이 날의 새 기록!" : "새 기록!") + tag, W / 2, y + 124, 15, K.Accent, Al.Center, 700); else if (_rank > 0) G.Text(I18n.F("내 기록 {0}위", _rank) + tag, W / 2, y + 124, 14, K.Sub, Al.Center, 600); else if (S.Cfg.Assist) G.Text(T("어시스트로 둔 판"), W / 2, y + 124, 14, K.Sub, Al.Center, 600);
             float ry = y + 156, cw = (w - 90) / 2; float a = ry, b = ry; Row(x + 32, ref a, cw, "점수", g.Score.ToString("#,0")); Row(x + 32, ref a, cw, "줄", (g.HalfLines / 2f).ToString("0.#")); Row(x + 32, ref a, cw, "조각", g.Pieces.ToString()); Row(x + 32, ref a, cw, "1초에 놓은 조각", (g.Pieces * 240.0 / Math.Max(1, g.Tick)).ToString("0.00"));
             float x2 = x + 58 + cw; Row(x2, ref b, cw, "가장 길게 이어 지우기", g.BestStreak.ToString()); Row(x2, ref b, cw, "녹인 칸", g.Dissolved.ToString()); Row(x2, ref b, cw, "울림 · 최고", g.Echoes + " · " + g.BestEcho); Row(x2, ref b, cw, "능력 · 끼움", g.Skills + " · " + g.Tucks);
-            if (_net != null) { if (_net.Lost) G.TextFit(T(_net.Why), W / 2, y + h - 122, 15, w - 64, K.Sub, Al.Center, 600); else if (U.Button("again", x + 32, y + h - 146, w - 64, 48, _again ? "상대를 기다리는 중…" : _net.FoeReady ? "상대가 다시 하자고 합니다 — 받기" : "다시 하기", _again ? 2 : 1, 16) && !_again) { _again = true; _net.Ready(); } } else if (U.Button("again", x + 32, y + h - 146, w - 64, 48, "다시 하기", 1, 16)) New(); if (U.Button("watch", x + 32, y + h - 86, (w - 74) / 2, 42, "다시 보기", _file == null ? 2 : 0) && _file != null) Watch(_file, _from); if (U.Button("quit", x + 42 + (w - 74) / 2, y + h - 86, (w - 74) / 2, 42, "나가기")) A.Go(_from);
+            if (_net != null) { if (_net.Lost) G.TextFit(T(_net.Why), W / 2, y + h - 122, 15, w - 64, K.Sub, Al.Center, 600); else if (U.Button("again", x + 32, y + h - 146, w - 64, 48, _again ? "상대를 기다리는 중…" : _net.FoeReady ? "상대가 다시 하자고 합니다 — 받기" : "다시 하기", _again ? 2 : 1, 16) && !_again) { _again = true; _net.Ready(); } } else if (U.Button("again", x + 32, y + h - 146, w - 64, 48, "다시 하기", 1, 16)) New(); float bw = (w - 64 - 24) / 4; if (U.Button("watch", x + 32, y + h - 86, bw, 42, "다시 보기", _file == null ? 2 : 0, 14) && _file != null) Watch(_file, _from); if (U.Button("review", x + 32 + bw + 8, y + h - 86, bw, 42, "복기", _file == null ? 2 : 0, 14) && _file != null) Watch(_file, _from, true); bool dare = CanDare; if (_copied > 0) _copied -= U.Dt; if (U.Button("dare", x + 32 + (bw + 8) * 2, y + h - 86, bw, 42, _copied > 0 ? "복사함 ✓" : "도전장", dare ? 0 : 2, 14)) { if (dare) CopyDare(); else A.Audio.Play(Snd.Deny); } if (U.Button("quit", x + 32 + (bw + 8) * 3, y + h - 86, bw, 42, "나가기", 0, 14)) A.Go(_from);
             if (_saved && !_two && _p == null) G.Text(I18n.F("+{0} 코인 · 모두 {1}", Store.LastCoins, Store.Coins.ToString("#,0")), W / 2, y + h - 22, 13, K.Accent, Al.Center, 700);
             _best = null;
         }
-        public static void Watch(string file, Screen from) { try { App.I.Go(new PlayScreen(Replay.Load(Path.Combine(Store.ReplayDir, file)), from)); } catch (Exception e) { Kit.Log("다시 보기 열기 실패: " + e.Message); App.I.Audio.Play(Snd.Deny); } }
+        public static void Watch(string file, Screen from, bool review = false) { try { var p = new PlayScreen(Replay.Load(Path.Combine(Store.ReplayDir, file)), from); if (review) p.OpenReview(); App.I.Go(p); } catch (Exception e) { Kit.Log("다시 보기 열기 실패: " + e.Message); App.I.Audio.Play(Snd.Deny); } }
     }
 
     public static class Puzzles

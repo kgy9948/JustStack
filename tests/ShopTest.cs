@@ -20,7 +20,7 @@ namespace StackNow.Tests
         {
             Eq(Catalog.Items.Count, File.ReadAllLines("src/shop.tsv").Count(l => l.StartsWith("item\t") && l.Split('\t')[2] != "pad"), "표의 모든 물건"); foreach (var s in Catalog.Sets) { var l = s.Items; Check(l.Count >= 4 && l.All(i => i.Price > 0) && l.Select(i => i.Kind).Distinct().Count() == l.Count, s.Id + " 묶음"); Eq(s.Price(i => true), 0, s.Id + " 다 가졌으면 0"); int full = l.Sum(i => i.Price); Check(s.Price(i => false) <= full * 3 / 4 && s.Price(i => false) > full * 0.7, s.Id + " 값"); }
             Check(Catalog.Items.Select(i => i.Id).Concat(Catalog.Achs.Select(a => a.Id)).GroupBy(x => x).All(g => g.Count() == 1), "이름표가 겹치지 않음");
-            var stats = "plays lines melted echoes echo streak skills tucks cleans foe uwins lesson puzzle owned gifts achs level hours modes score survive pieces wins plays.Sprint plays.Timed plays.Four plays.Survive".Split(' ');
+            var stats = "plays lines melted echoes echo streak skills tucks cleans foe uwins orders daily lesson puzzle owned gifts achs level hours modes score survive pieces wins plays.Sprint plays.Timed plays.Four plays.Survive".Split(' ');
             foreach (var k in Catalog.Kinds) { var l = Catalog.Of(k); Check(l.Count >= 6, k + " 개수"); Eq(l[0].Price, 0, k + " 첫 물건은 무료"); }
             foreach (var a in Catalog.Achs) { Check(stats.Contains(a.Stat), a.Id + " 통계 " + a.Stat); Check(a.Goal > 0 && a.Reward > 0, a.Id + " 값"); }
             Check(Catalog.Achs.Where(a => a.Stat == "puzzle").All(a => a.Goal <= PuzzleList.All.Length) && Catalog.Achs.Where(a => a.Stat == "lesson").All(a => a.Goal <= Lesson.All.Length), "퍼즐 · 배우기 목표가 있는 만큼");

@@ -5,7 +5,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-enum class Ev { Move, Rotate, Land, Lock, Hard, Hold, Slot, Wave, Collapse, Tuck, Tilt, Root, Crush, Arm, Deny, RiftWarn, RiftOpen, RiftClose, SlotOpen, SlotClose, Ripe, Rise, LevelUp, Clean, Mirror, Over, Done, Attack, StreakEnd, BondMade, Rest, Shake, Rub, Pip }
+enum class Ev { Move, Rotate, Land, Lock, Hard, Hold, Slot, Wave, Collapse, Tuck, Tilt, Root, Crush, Arm, Deny, RiftWarn, RiftOpen, RiftClose, SlotOpen, SlotClose, Ripe, Rise, LevelUp, Clean, Mirror, Over, Done, Attack, StreakEnd, BondMade, Rest, Shake, Rub, Pip, OrderDone, OrderMiss }
 class Event(@JvmField val t: Ev, @JvmField val a: Int, @JvmField val b: Int, @JvmField val c: Int)
 enum class Phase { Play, Clearing, Over, Done }
 /** 조각 = 모양 + 결 */
@@ -36,16 +36,19 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
     private val down = BooleanArray(14); private var dir = 0; private var das = 0; private var arr = 0; private var preRot = 0; private var preHold = false; private var soft = 0; private var preX = 0; private val six = ArrayList<Int>()
     private val src = IntArray(n); private var settled = false; private val segRow = BooleanArray(H * 2); @JvmField val gone = ArrayList<Int>()
     private var stack = IntArray(n); private val mark = IntArray(n); private var stamp = 0; @JvmField var bondCount = 0
+    @JvmField var orders: OrderBook? = null; private var ordered = -1; private val turnGrain = IntArray(6)   // 주문 모드
     fun srcRow(i: Int) = src[i]
 
     constructor(c: Config) : this(c, Unit) {
         if (c.mode == Mode.Four) { startFour(); rests = if (c.challenge) 2 else 0 }
         if (c.mode == Mode.Survive) { riseLeft = riseInterval(); riseTotal = riseLeft }
         if (c.mode == Mode.Timed) level = 3; if (c.mode == Mode.Survive || c.mode == Mode.Versus) level = 2
+        if (c.mode == Mode.Orders) orders = OrderBook(c.seed, w)
     }
 
-    fun copy(): Game {
-        val o = Game(cfg, Unit); g.copyInto(o.g); id.copyInto(o.id); born.copyInto(o.born); bond.copyInto(o.bond); mask.copyInto(o.mask); segRow.copyInto(o.segRow); src.copyInto(o.src)
+    /** 지금 판을 통째로 복제. to 를 주면 그 규칙으로 이어 둠 (복기에서 이어 두기) */
+    fun copy(to: Config = cfg): Game {
+        val o = Game(to, Unit); o.orders = if (to.mode == Mode.Orders) orders?.copy() else null; o.ordered = ordered; turnGrain.copyInto(o.turnGrain); o.settled = settled; g.copyInto(o.g); id.copyInto(o.id); born.copyInto(o.born); bond.copyInto(o.bond); mask.copyInto(o.mask); segRow.copyInto(o.segRow); src.copyInto(o.src)
         o.cur = cur; o.x = x; o.y = y; o.r = r; o.hasPiece = hasPiece; o.fall = fall; o.lock = lock; o.resets = resets; o.lowest = lowest; o.up = up; o.grounded = grounded; o.lastRot = lastRot
         o.slots = Array(3) { slots[it].copy() }; o.slotsOpen = slotsOpen; o.sel = sel; o.extraLeft = extraLeft; o.holdUsed = holdUsed; charge.copyInto(o.charge); o.rootArmed = rootArmed; o.crushArmed = crushArmed; o.facing = facing
         o.riftOn = riftOn; o.riftCount = riftCount; o.hand = hand; o.pips = pips; o.pipGain = pipGain; o.rubLeft = rubLeft; o.rubAt = rubAt; o.rubGrain = rubGrain; o.rubHold = rubHold
@@ -220,7 +223,7 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
             for (p in c) { val px = x + (p and 7); var py = y + (p shr 3) - 1; var k = 0; while (k < Spec.ROOT && py >= 0 && g[at(px, py)] == 0) { put(px, py, Grain.WOOD, d); grew++; k++; py-- } }
             emit(Ev.Root, grew, x)
         }
-        rubEnd(); hasPiece = false; pieces++; turnHalf = 0; turnCells = 0; turnMelt = 0; wave = 0; lastGain = 0; emit(Ev.Lock, x, y)
+        rubEnd(); hasPiece = false; pieces++; turnGrain.fill(0); turnHalf = 0; turnCells = 0; turnMelt = 0; wave = 0; lastGain = 0; emit(Ev.Lock, x, y)
         if (turnTuck) { tucks++; score += 100; emit(Ev.Tuck) }
         if (cfg.grain) for (i in 0 until slotsOpen) { val s = slots[i]; if (s.full) { s.age++; if (s.age == Spec.RIPE && s.p!!.grain != Grain.WILD) { s.p = Piece(s.p!!.shape, Grain.WILD); emit(Ev.Ripe, i) } } }
         findBonds()
@@ -261,7 +264,7 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
             }
         }
         val total = cells + extra; if (gone.size > 2000) gone.clear()
-        for (i in 0 until n) if (mask[i]) { gone.add(i or (g[i] shl 12) or (if (inSeg(i)) 0 else 1 shl 16)); gain(g[i]) }
+        for (i in 0 until n) if (mask[i]) { gone.add(i or (g[i] shl 12) or (if (inSeg(i)) 0 else 1 shl 16)); gain(g[i]); turnGrain[g[i]]++ }
         halfLines += half; turnHalf += half; turnCells += total; removed += total; dissolved += extra; turnMelt += extra
         if (cfg.touch && cfg.grain) { pipGain += total; while (pipGain >= Spec.PIP_EVERY) { pipGain -= Spec.PIP_EVERY; if (pips < Spec.PIP_MAX) { pips++; emit(Ev.Pip, pips) } } }
         val pts = total * (5 * half + 10 * (wave - 1)) * (10 + min(streak, 10)) / 10; score += pts; lastGain += pts
@@ -304,6 +307,7 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
             var room = 5
             while (incoming.isNotEmpty() && room > 0) { val k = min(room, incoming[0]); val h = riseRng.next(w); for (i in 0 until k) if (!rise(h)) return; room -= k; incoming[0] -= k; if (incoming[0] <= 0) incoming.removeAt(0) }
         }
+        orders?.let { if (!turnOrders(it)) return }
         if (extraLeft > 0 && slotsOpen > 1) {
             if (--extraLeft == 0) {
                 val s = slotsOpen - 1; slots[s].p?.let { queue.add(0, it) }; slots[s] = Slot(); slotsOpen--; sel = min(sel, slotsOpen - 1); if (slotsOpen > 1) extraLeft = Spec.EXTRA; emit(Ev.SlotClose, slotsOpen)
@@ -318,6 +322,17 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
         }
         if (cfg.mirror && --mirrorLeft <= 0) { mirrorLeft = Spec.MIRROR; flipBoard(); emit(Ev.Mirror) }
         if (phase == Phase.Play) spawn()
+    }
+    /** 주문 모드: 이번 조각으로 한 일을 주문에 셈. 줄이 올라와 막히면 false */
+    private fun turnOrders(b: OrderBook): Boolean {
+        val first = ordered != pieces; ordered = pieces; val q = b.turn(turnHalf, turnMelt, wave, turnGrain, first); turnGrain.fill(0)
+        for (i in 0..1) {
+            if (q shr i and 1 != 0) {
+                val pay = b.worth(i); score += pay; lastGain += pay; b.done++; for (k in 1..3) charge[k] = min(Spec.CAP, charge[k] + OrderBook.GIFT)
+                b.next(i); emit(Ev.OrderDone, i, pay); val lv = 1 + b.done / 3; if (lv > level) { level = lv; emit(Ev.LevelUp, lv) }
+            } else if (q shr i and 4 != 0) { b.missed++; b.next(i); emit(Ev.OrderMiss, i); val h = riseRng.next(w); for (k in 0 until OrderBook.MISS_ROWS) if (!rise(h)) return false }
+        }
+        return true
     }
     private fun flipBoard() {
         for (y in 0 until H) for (x in 0 until w / 2) { val i = at(x, y); val j = at(w - 1 - x, y); var t = g[i]; g[i] = g[j]; g[j] = t; t = id[i]; id[i] = id[j]; id[j] = t; t = born[i]; born[i] = born[j]; born[j] = t }
@@ -371,7 +386,7 @@ class Game private constructor(@JvmField val cfg: Config, @Suppress("UNUSED_PARA
     fun hash(): Long {
         var h = -3750763034362895579L; fun a(v: Long) { h = (h xor v) * 1099511628211L }
         for (b in g) a(b.toLong()); a(score); a(tick.toLong()); a(rng.s); a(riseRng.s); a(pieces.toLong()); a((x + 50).toLong()); a(y.toLong()); a(r.toLong()); a(phase.ordinal.toLong())
-        for (i in 1..3) a(charge[i].toLong()); if (cfg.touch) { a(pips.toLong()); a(pipGain.toLong()) }; return h
+        for (i in 1..3) a(charge[i].toLong()); orders?.let { b -> a(b.done.toLong()); a(b.missed.toLong()); a(b.rng.s); for (o in b.now) { a(o.t.ordinal.toLong()); a(o.got.toLong()); a(o.left.toLong()) } }; if (cfg.touch) { a(pips.toLong()); a(pipGain.toLong()) }; return h
     }
 
     /** 글자 판: . 빈칸 w 물결 t 나뭇결 s 돌결 * 온결 o 자갈 */

@@ -111,7 +111,7 @@ namespace StackNow.Core
         }
     }
 
-    public enum Mode { Endless, Sprint, Timed, Four, Survive, Puzzle, Versus, Practice, Lesson, Quad, Penta }
+    public enum Mode { Endless, Sprint, Timed, Four, Survive, Puzzle, Versus, Practice, Lesson, Quad, Penta, Orders }
     public enum Act : byte { Left, Right, Soft, Hard, Cw, Ccw, Flip, Hold, Slot, Water, Wood, Stone, Shake, Split }
     public enum GravityKind { Normal, Slow, Fast, Instant, None }
     public enum SetKind { Full, Small, Big, Four, Zig, Five, Six }

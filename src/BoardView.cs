@@ -60,6 +60,7 @@ namespace StackNow
                     case Ev.SlotOpen: S(Snd.SlotOpen); Say(T("덤 홀드 칸"), k.Good, 20); break; case Ev.SlotClose: S(Snd.SlotClose); break; case Ev.Ripe: S(Snd.Ripe); Say(T("온결이 됐습니다"), k.Grain[4], 19); break; case Ev.BondMade: S(Snd.Bond); break;
                     case Ev.Rise: S(Snd.Rise); _shake = Math.Max(_shake, 0.4f); break; case Ev.LevelUp: S(Snd.Level); Say(I18n.F("{0}단계", e.A), k.Accent, 26); break; case Ev.Clean: S(Snd.Clean); Say(T("말끔히! +2,000"), k.Good, 30); break;
                     case Ev.Mirror: S(Snd.Water); _mirror = 1; break; case Ev.Attack: Say(I18n.F("{0}줄 보냄", e.A), k.Bad, 18); break; case Ev.Rest: if (e.B == 1) { S(Snd.SlotOpen); Say(T("쉼 +1"), k.Good, 20); } else S(Snd.Deny); break;
+                    case Ev.OrderDone: S(Snd.SlotOpen); S(Snd.Level); Say(I18n.F("주문 완료 +{0}", e.B.ToString("#,0")), k.Good, 24); break; case Ev.OrderMiss: S(Snd.RiftWarn); Say(T("주문을 놓쳐 두 줄이 올라옵니다"), k.Bad, 18); break;
                 }
             }
             G.Events.Clear();
@@ -75,6 +76,15 @@ namespace StackNow
         void DrawPlace(Gfx g, Skin k, Tiles t, Place p, float fill, float al, int top)
         {
             int w = G.W, sink = G.CrushArmed ? Math.Min(Spec.CrushDepth, p.Cells[0] / w) : 0; foreach (int c in p.Cells) { int x = c % w, y = c / w - sink; if (y >= top) continue; int m = 0; if (x > 0 && p.Has(c - 1)) m = 1; if (x < w - 1 && p.Has(c + 1)) m |= 2; if (p.Has(c + w)) m |= 4; if (p.Has(c - w)) m |= 8; t.Ghost(g, k, Cx(x), Cy(y), Cell, G.Cur.Grain, m, fill, al); }
+        }
+
+        static string _warm = ""; static int _warmAt;
+        /// <summary>판 위에 뜨는 글자를 시작하기 전에 한 번씩 아주 옅게 그려 둠: 처음 뜨는 순간에 글꼴을 준비하느라 끊기지 않게</summary>
+        public void Warm(Gfx g, Skin k)
+        {
+            string key = I18n.En + "|" + g.S; if (_warm != key) { _warm = key; _warmAt = 0; } if (_warmAt >= 12) return; int i = _warmAt++; string s; float z;
+            switch (i) { case 0: s = I18n.F("울림 {0}", 23); z = 30; break; case 1: s = I18n.F("{0}줄 한꺼번에", 34); z = 26; break; case 2: s = I18n.F("덩이 녹음 +{0}칸", "1234567890"); z = 21; break; case 3: s = I18n.F("이어 지우기 {0}", "1234567890"); z = 18; break; case 4: s = T("끼움 +100"); z = 19; break; case 5: s = T("곧 판이 갈라집니다"); z = 20; break; case 6: s = T("갈라짐! 반 줄씩"); z = 24; break; case 7: s = T("덤 홀드 칸"); z = 20; break; case 8: s = T("온결이 됐습니다"); z = 19; break; case 9: s = I18n.F("주문 완료 +{0}", "1,234,567,890"); z = 24; break; case 10: s = T("주문을 놓쳐 두 줄이 올라옵니다"); z = 18; break; default: s = T("말끔히! +2,000"); z = 30; break; }
+            g.Measure(s, z, 800); g.Text(s, X + Bw / 2, Y - Bh / 2, z, Gfx.A(k.Text, 0.004f), Al.Center, 800);
         }
 
         public void Draw(App a, float dt)
@@ -141,7 +151,7 @@ namespace StackNow
             for (int i = _pops.Count - 1; i >= 0; i--)
             {
                 var p = _pops[i]; p.T += dt; _pops[i] = p; if (p.T > 1.15f) { _pops.RemoveAt(i); continue; }
-                float al = Math.Min(1, p.T * 12) * Math.Min(1, (1.15f - p.T) * 4), yy = p.Y - p.T * 22, sz = p.Size * (p.T < 0.09f && !Opt.cCalm ? 0.8f + p.T * 2.2f : 1); float mw = g.Measure(p.S, p.Size, 800) + 22; g.Round(p.X - mw / 2, yy - p.Size * 0.78f, mw, p.Size * 1.56f, p.Size * 0.5f, Gfx.A(k.Bg, al * 0.82f)); g.Text(p.S, p.X, yy, sz, Gfx.A(p.C, al), Al.Center, 800);
+                float al = Math.Min(1, p.T * 12) * Math.Min(1, (1.15f - p.T) * 4), yy = p.Y - p.T * 22, q = p.T < 0.09f && !Opt.cCalm ? 0.8f + p.T * 2.2f : 1, mw = (g.Measure(p.S, p.Size, 800) + 22) * q, mh = p.Size * 1.56f * q; g.Round(p.X - mw / 2, yy - mh / 2, mw, mh, p.Size * 0.5f, Gfx.A(k.Bg, al * 0.82f)); g.Text(p.S, p.X, yy, p.Size, Gfx.A(p.C, al), Al.Center, 800);   // 글자 크기를 프레임마다 바꾸면 그때마다 글꼴을 새로 그려 잠깐 끊기므로 바탕만 커짐
             }
             g.Offset(0, 0);
         }

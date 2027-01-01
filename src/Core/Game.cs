@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace StackNow.Core
 {
-    public enum Ev { Move, Rotate, Land, Lock, Hard, Hold, Slot, Wave, Collapse, Tuck, Tilt, Root, Crush, Arm, Deny, RiftWarn, RiftOpen, RiftClose, SlotOpen, SlotClose, Ripe, Rise, LevelUp, Clean, Mirror, Over, Done, Attack, StreakEnd, BondMade, Rest, Shake, Rub, Pip }
+    public enum Ev { Move, Rotate, Land, Lock, Hard, Hold, Slot, Wave, Collapse, Tuck, Tilt, Root, Crush, Arm, Deny, RiftWarn, RiftOpen, RiftClose, SlotOpen, SlotClose, Ripe, Rise, LevelUp, Clean, Mirror, Over, Done, Attack, StreakEnd, BondMade, Rest, Shake, Rub, Pip, OrderDone, OrderMiss }
     public struct Event { public Ev T; public int A, B, C; }
     public enum Phase { Play, Clearing, Over, Done }
 
@@ -41,6 +41,7 @@ namespace StackNow.Core
         public int MirrorLeft = Spec.MirrorEvery;
         // 올라오는 줄
         public int RiseLeft, RiseTotal; public readonly List<int> Incoming = new List<int>();
+        public OrderBook Orders; int _ordered = -1; readonly int[] _turnGrain = new int[6];   // 주문 모드
         int _hole = -1; public int OutAttack;                       // 상대에게 보낼 줄 (Session 이 가져감)
         public Rng Rng, RiseRng; int _nextId = 1;
         public bool FixedQueue, FreeHold;                           // 퍼즐 · 연습
@@ -57,12 +58,14 @@ namespace StackNow.Core
             if (c.Mode == Mode.Four) { StartFour(); Rests = c.Challenge ? 2 : 0; }
             if (c.Mode == Mode.Survive) { RiseTotal = RiseLeft = RiseInterval(); }
             if (c.Mode == Mode.Timed) Level = 3; if (c.Mode == Mode.Survive || c.Mode == Mode.Versus) Level = 2;
+            if (c.Mode == Mode.Orders) Orders = new OrderBook(c.Seed, W);
         }
         Game(Config c, int w) { Cfg = c; W = w; _src = new int[w * H]; }
 
-        public Game Clone()
+        /// <summary>지금 판을 통째로 복제. as 를 주면 그 규칙으로 이어 둠 (복기에서 이어 두기)</summary>
+        public Game Clone(Config to = null)
         {
-            var g = new Game(Cfg, W)
+            var g = new Game(to ?? Cfg, W)
             {
                 G = (byte[])G.Clone(), Id = (int[])Id.Clone(), Born = (int[])Born.Clone(), Bond = (bool[])Bond.Clone(), Mask = (bool[])Mask.Clone(),
                 Cur = Cur, X = X, Y = Y, R = R, HasPiece = HasPiece, _fall = _fall, _lock = _lock, _resets = _resets, _lowest = _lowest, _up = _up, Grounded = Grounded, _lastRot = _lastRot,
@@ -71,6 +74,7 @@ namespace StackNow.Core
                 Removed = Removed, LastGain = LastGain, Score = Score, Tucks = Tucks, Cleans = Cleans, Dissolved = Dissolved, Skills = Skills, Echoes = Echoes, BestEcho = BestEcho, SentTotal = SentTotal, Inputs = Inputs, MaxLines = MaxLines,
                 _turnHalf = _turnHalf, _turnMelt = _turnMelt, _turnCells = _turnCells, _turnTuck = _turnTuck, MirrorLeft = MirrorLeft, RiseLeft = RiseLeft, RiseTotal = RiseTotal, _hole = _hole, OutAttack = OutAttack, Rng = Rng, RiseRng = RiseRng, _nextId = _nextId, FixedQueue = FixedQueue, FreeHold = FreeHold, _hand = _hand, Pips = Pips, PipGain = PipGain, RubLeft = RubLeft, RubAt = RubAt, _rubGrain = _rubGrain, _rubHold = _rubHold,
             };
+            g.Orders = to == null || to.Mode == Mode.Orders ? Orders?.Clone() : null; g._ordered = _ordered; Array.Copy(_turnGrain, g._turnGrain, 6); Array.Copy(_segRow, g._segRow, _segRow.Length); Array.Copy(_src, g._src, _src.Length); g._settled = _settled; g.BondCount = BondCount;
             g._six.AddRange(_six); g.Queue.AddRange(Queue); g.Incoming.AddRange(Incoming);
             return g;
         }
@@ -394,7 +398,7 @@ namespace StackNow.Core
                 }
                 Emit(Ev.Root, grew, X);
             }
-            RubEnd(); HasPiece = false; Pieces++; _turnHalf = 0; _turnCells = 0; _turnMelt = 0; Wave = 0; LastGain = 0;
+            RubEnd(); HasPiece = false; Pieces++; Array.Clear(_turnGrain, 0, 6); _turnHalf = 0; _turnCells = 0; _turnMelt = 0; Wave = 0; LastGain = 0;
             Emit(Ev.Lock, X, Y);
             if (_turnTuck) { Tucks++; Score += 100; Emit(Ev.Tuck); }
             for (int i = 0; i < SlotsOpen; i++) if (Slots[i].Full && Cfg.GrainOn)
@@ -482,7 +486,7 @@ namespace StackNow.Core
             }
             int total = cells + extra;
             if (Gone.Count > 2000) Gone.Clear(); for (int i = 0; i < n; i++) if (Mask[i]) Gone.Add(i | G[i] << 12 | (InSeg(i) ? 0 : 1 << 16));
-            for (int i = 0; i < n; i++) if (Mask[i]) Gain(G[i]);
+            for (int i = 0; i < n; i++) if (Mask[i]) { Gain(G[i]); _turnGrain[G[i]]++; }
             HalfLines += half; _turnHalf += half; _turnCells += total; Removed += total; Dissolved += extra; _turnMelt += extra;
             if (Cfg.Touch && Cfg.GrainOn) { PipGain += total; while (PipGain >= Spec.PipEvery) { PipGain -= Spec.PipEvery; if (Pips < Spec.PipMax) { Pips++; Emit(Ev.Pip, Pips); } } }
             int pts = total * (5 * half + 10 * (Wave - 1)) * (10 + Math.Min(Streak, 10)) / 10;
@@ -588,6 +592,7 @@ namespace StackNow.Core
                     room -= k; if ((Incoming[0] -= k) <= 0) Incoming.RemoveAt(0);
                 }
             }
+            if (Orders != null && !TurnOrders()) return;
             if (ExtraLeft > 0 && SlotsOpen > 1 && --ExtraLeft == 0)
             {
                 int s = SlotsOpen - 1;
@@ -609,6 +614,23 @@ namespace StackNow.Core
             }
             if (Cfg.Mirror && --MirrorLeft <= 0) { MirrorLeft = Spec.MirrorEvery; FlipBoard(); Emit(Ev.Mirror); }
             if (Phase == Phase.Play) Spawn();
+        }
+
+        /// <summary>주문 모드: 이번 조각으로 한 일을 주문에 셈. 줄이 올라와 막히면 false</summary>
+        bool TurnOrders()
+        {
+            // 갈라지는 순간 저절로 지워진 것은 같은 조각의 두 번째 마무리: 더하기만 하고 남은 조각은 줄이지 않음
+            bool first = _ordered != Pieces; _ordered = Pieces; int r = Orders.Turn(_turnHalf, _turnMelt, Wave, _turnGrain, first); Array.Clear(_turnGrain, 0, 6);
+            for (int i = 0; i < 2; i++)
+            {
+                if ((r >> i & 1) != 0)
+                {
+                    int pay = Orders.Worth(i); Score += pay; LastGain += pay; Orders.Done++; for (int k = 1; k <= 3; k++) Charge[k] = Math.Min(Spec.Cap, Charge[k] + OrderBook.Gift);
+                    Orders.Next(i); Emit(Ev.OrderDone, i, pay); int lv = 1 + Orders.Done / 3; if (lv > Level) { Level = lv; Emit(Ev.LevelUp, lv); }
+                }
+                else if ((r >> i & 4) != 0) { Orders.Missed++; Orders.Next(i); Emit(Ev.OrderMiss, i); int hole = RiseRng.Next(W); for (int k = 0; k < OrderBook.MissRows; k++) if (!Rise(hole)) return false; }
+            }
+            return true;
         }
 
         void FlipBoard()
@@ -703,6 +725,7 @@ namespace StackNow.Core
             foreach (var b in G) A(b);
             A((ulong)Score); A((ulong)Tick); A(Rng.S); A(RiseRng.S); A((ulong)Pieces); A((ulong)(X + 50)); A((ulong)Y); A((ulong)R); A((ulong)Phase);
             for (int i = 1; i <= 3; i++) A((ulong)Charge[i]);
+            if (Orders != null) { A((ulong)Orders.Done); A((ulong)Orders.Missed); A(Orders.Rng.S); foreach (var o in Orders.Now) { A((ulong)o.T); A((ulong)o.Got); A((ulong)o.Left); } }
             if (Cfg.Touch) { A((ulong)Pips); A((ulong)PipGain); }
             return h;
         }

@@ -12,7 +12,7 @@ namespace StackNow
 {
     public static class Menu
     {
-        public static readonly Mode[] Modes = { Mode.Endless, Mode.Sprint, Mode.Timed, Mode.Four, Mode.Survive, Mode.Versus, Mode.Puzzle, Mode.Practice };
+        public static readonly Mode[] Modes = { Mode.Endless, Mode.Sprint, Mode.Timed, Mode.Four, Mode.Survive, Mode.Orders, Mode.Versus, Mode.Puzzle, Mode.Practice };
         // 고정 모드: 어떤 조각으로 할지. 아래 여덟 모드가 묶음마다 따로 있고 기록 · 규칙도 따로 남음
         public static readonly SetKind[] Fams = { SetKind.Full, SetKind.Four, SetKind.Five, SetKind.Six }; public static readonly string[] FamSub = { "2 · 3 · 4 · 5칸 조각", "4칸 조각만", "5칸 조각만 (펜토미노)", "2 · 3 · 4 · 5 · 6칸 조각" }; public static readonly int[] FamIcon = { 8, 12, 22, 66 };
         public static SetKind FamOf(SetKind s) => s == SetKind.Zig ? SetKind.Four : s == SetKind.Small || s == SetKind.Big ? SetKind.Full : s;
@@ -24,7 +24,7 @@ namespace StackNow
         {
             switch (m)
             {
-                case Mode.Endless: return "점점 빨라지는 판에서 막힐 때까지"; case Mode.Sprint: return "정한 줄 수를 가장 빨리"; case Mode.Timed: return "정한 시간 안에 가장 높은 점수"; case Mode.Four: return "네 칸 너비에서 끊지 않고 이어 지우기"; case Mode.Survive: return "아래에서 줄이 올라오는 판에서 오래"; case Mode.Versus: return "사람 또는 컴퓨터와 줄을 주고받기"; case Mode.Quad: return "네 칸짜리 일곱 가지, 또는 S · L 모양만"; case Mode.Penta: return "펜토미노 열여덟 가지로 두는 어려운 판";
+                case Mode.Endless: return "점점 빨라지는 판에서 막힐 때까지"; case Mode.Sprint: return "정한 줄 수를 가장 빨리"; case Mode.Timed: return "정한 시간 안에 가장 높은 점수"; case Mode.Four: return "네 칸 너비에서 끊지 않고 이어 지우기"; case Mode.Survive: return "아래에서 줄이 올라오는 판에서 오래"; case Mode.Versus: return "사람 또는 컴퓨터와 줄을 주고받기"; case Mode.Orders: return "결로 하는 부탁을 정한 조각 안에"; case Mode.Quad: return "네 칸짜리 일곱 가지, 또는 S · L 모양만"; case Mode.Penta: return "펜토미노 열여덟 가지로 두는 어려운 판";
                 case Mode.Puzzle: return "정해진 조각으로 판 비우기"; default: return "되돌리기 · 조각 고르기 · 시간 없음";
             }
         }
@@ -56,15 +56,19 @@ namespace StackNow
                 float fx = px + i * (fw + 8); bool on = Menu.Fams[i] == Menu.Fam; if (U.Card("f" + i, fx, y, fw, 92, out _, on) && !on) { Menu.Fam = Menu.Fams[i]; NewDemo(); A.Audio.Play(Snd.Hold); }
                 if (on) G.Round(fx + 1, y + 1, fw - 2, 90, 11, Gfx.A(K.Accent, 0.13f)); A.Tiles2.Piece(G, new Piece(Menu.FamIcon[i], (Grain)(i == 3 ? 4 : i + 1)), fx + fw / 2, y + 24, 9); G.TextFit(Menu.FamName(Menu.Fams[i]), fx + fw / 2, y + 54, 18, fw - 14, on ? K.Accent : K.Text, Al.Center, 800); G.TextFit(T(Menu.FamSub[i]), fx + fw / 2, y + 75, 11.5f, fw - 12, K.Sub, Al.Center);
             }
-            y += 108; float cw = (pw - 14) / 2, ch = Math.Min(78, (H - y - 150) / 4 - 10);
+            y += 108; float cw = (pw - 14) / 2, ch = Math.Min(78, (H - y - 150) / 5 - 10);
             for (int i = 0; i < Menu.Modes.Length; i++)
             {
                 var m = Menu.Modes[i]; float cx = px + i % 2 * (cw + 14), cy = y + i / 2 * (ch + 10); bool hit = U.Card("m" + i, cx, cy, cw, ch, out _);
-                A.Tiles2.Prepare(G, K, (int)Math.Round(12 * G.S), Opt.cPatterns); A.Tiles2.Piece(G, new Piece(new[] { 5, 3, 8, 4, 11, 6, 10, 2 }[i], (Grain)(1 + i % 3)), cx + 34, cy + ch / 2, 12, 1, i == 1 ? 1 : 0);
+                A.Tiles2.Prepare(G, K, (int)Math.Round(12 * G.S), Opt.cPatterns); A.Tiles2.Piece(G, new Piece(new[] { 5, 3, 8, 4, 11, 9, 6, 10, 2 }[i], (Grain)(1 + i % 3)), cx + 34, cy + ch / 2, 12, 1, i == 1 ? 1 : 0);
                 G.TextFit(T(m == Mode.Four ? "4와이드" : PlayScreen.ModeName(new Config { Mode = m })), cx + 68, cy + ch / 2 - 11, 17, cw - 80, K.Text, Al.Left, 700); G.TextFit(T(Menu.Desc(m)), cx + 68, cy + ch / 2 + 12, 12, cw - 80, K.Sub);
                 if (hit) A.Go(m == Mode.Puzzle ? (Screen)new PuzzleScreen(Menu.Fam) : new ModeScreen(m, Menu.Fam));
             }
-            y += 4 * (ch + 10) + 8; string[] b = { "배우기", "상점", "도전과제", "기록", "도움말", "설정" }; float bw = (pw - 40) / 6; for (int i = 0; i < 6; i++) if (U.Button("b" + i, px + i * (bw + 8), y, bw, 44, b[i], i == 0 && Store.DoneCount("lesson") == 0 ? 1 : 0, 14)) A.Go(i == 0 ? new LessonScreen() : i == 1 ? new ShopScreen() : i == 2 ? new AchScreen() : i == 3 ? new RecordScreen() : i == 4 ? new HelpScreen() : (Screen)new SettingsScreen());
+            {
+                float cx = px + cw + 14, cy = y + 4 * (ch + 10); int day = Daily.Day(DateTime.Now); bool done = Store.DayBest(day, false) != null || Store.DayBest(day, true) != null, hit = U.Card("daily", cx, cy, cw, ch, out _); G.Round(cx + 20, cy + ch / 2 - 15, 28, 30, 6, Gfx.A(K.Accent, 0.18f)); G.Frame(cx + 20, cy + ch / 2 - 15, 28, 30, 6, K.Accent, 1.5f); G.Rect(cx + 20, cy + ch / 2 - 8, 28, 1.5f, K.Accent); G.Text(DateTime.Now.Day.ToString(), cx + 34, cy + ch / 2 + 4, 13, K.Accent, Al.Center, 800);
+                G.TextFit(T("오늘의 판"), cx + 68, cy + ch / 2 - 11, 17, cw - 110, K.Text, Al.Left, 700); G.TextFit(T("모두에게 같은 하루 한 판 · 도전장"), cx + 68, cy + ch / 2 + 12, 12, cw - 80, K.Sub); if (done) G.Text("✓", cx + cw - 22, cy + ch / 2 - 11, 17, K.Good, Al.Center, 800); if (hit) A.Go(new DailyScreen());
+            }
+            y += 5 * (ch + 10) + 8; string[] b = { "배우기", "상점", "도전과제", "기록", "도움말", "설정" }; float bw = (pw - 40) / 6; for (int i = 0; i < 6; i++) if (U.Button("b" + i, px + i * (bw + 8), y, bw, 44, b[i], i == 0 && Store.DoneCount("lesson") == 0 ? 1 : 0, 14)) A.Go(i == 0 ? new LessonScreen() : i == 1 ? new ShopScreen() : i == 2 ? new AchScreen() : i == 3 ? new RecordScreen() : i == 4 ? new HelpScreen() : (Screen)new SettingsScreen());
             y += 66; var up = Updater.Pending; if (up != null) { if (U.Button("up", px, y, 300, 34, I18n.F("새 버전 {0} 업데이트", up.VerText), 1, 13)) A.OpenUpdate(); } else G.Text("NAMU.LABS · JustStack " + Kit.Version, px, y + 10, 12, K.Sub); if (U.Button("exit", px + pw - 90, y - 4, 90, 32, "끝내기", 2, 13)) A.Close();
         }
         public static void Logo(float x, float y, float s)
@@ -84,15 +88,17 @@ namespace StackNow
         public override void Draw(float dt)
         {
             var m = C.Mode; Title(Menu.FamName(_fam) + " · " + T(m == Mode.Four ? "4와이드" : PlayScreen.ModeName(C)), Menu.Desc(m)); float x = 56, w = Math.Min(620, W * 0.54f), y = 104; bool ch = false; int v; bool four = m == Mode.Four;
-            bool user = m == Mode.Versus && C.Foe == 0, aid = !user && m != Mode.Practice; float content = 700; float top = y; y = U.ScrollBegin("mode" + m, x, y, w + 8, H - y - 24, content);
+            bool user = m == Mode.Versus && C.Foe == 0, aid = !user && m != Mode.Practice, ord = m == Mode.Orders; float content = 770; float top = y; y = U.ScrollBegin("mode" + m, x, y, w + 8, H - y - 24, content);
             if (m == Mode.Sprint) { v = Array.IndexOf(Goals, C.Goal); if (U.Choice("goal", x, y, w, "목표", new[] { "10줄", "30줄", "60줄" }, ref v, 90)) { C.Goal = Goals[v]; ch = true; } y += 50; }
             if (m == Mode.Timed) { v = Array.IndexOf(Secs, C.Seconds); if (U.Choice("secs", x, y, w, "시간", new[] { "1분", "2분", "5분" }, ref v, 90)) { C.Seconds = Secs[v]; ch = true; } y += 50; }
             if (m == Mode.Versus) { v = C.Foe == 0 ? 0 : 1; if (U.Choice("who", x, y, w, "상대", new[] { "유저", "봇" }, ref v, 110)) { C.Foe = v == 0 ? 0 : 2; ch = true; } y += 50; }
             if (m == Mode.Versus && C.Foe > 0) { v = C.Foe - 1; if (U.Choice("foe", x, y, w, "상대 실력", new[] { "1", "2", "3", "4", "5" }, ref v, 54)) { C.Foe = v + 1; ch = true; } y += 50; }
             if (four) { v = C.Challenge ? 0 : 1; if (U.Choice("ch", x, y, w, "방식", new[] { "도전", "연습" }, ref v, 110)) { C.Challenge = v == 0; ch = true; } y += 50; y += G.Para(T(C.Challenge ? "지우지 못한 조각이 나오면 '쉼'을 하나 쓰고, 쉼이 없으면 끝납니다. 여덟 번 이어 지울 때마다 쉼이 하나 늘어납니다(최대 셋)." : "못 지워도 끝나지 않고 0부터 다시 셉니다. 막힐 때까지 마음껏 연습하세요."), x + 12, y, w - 24, 13, K.Sub) + 14; }
-            if (!user) { bool q = Opt.Assist; if (U.Toggle("assist", x, y, w, "어시스트 (마우스 · 터치)", "판을 클릭하면 그곳에 가장 잘 맞는 자리로. 기록은 따로 남음", ref q)) { Kit.Set("assist", q); Opt.Cache(); } y += 66; }
+            if (!user) { bool q = Opt.Assist; if (U.Toggle("assist", x, y, w, "어시스트 (마우스 · 터치)", "판을 클릭하면 그곳에 가장 잘 맞는 자리로. 기록은 따로 남음", ref q)) { Kit.Set("assist", q); Opt.Cache(); } y += 60; }
+            if (aid && m != Mode.Versus) { bool q = Opt.Rival; if (U.Toggle("rival", x, y, w, "내 최고 기록과 나란히", "가장 잘한 판을 옆에서 함께 돌리고 얼마나 앞섰는지 보여 줌", ref q)) { Kit.Set("rival", q); Opt.Cache(); } y += 60; }
+            y += 6; if (ord) y += G.Para(T("주문 두 장이 늘 놓여 있습니다. 적힌 일을 정해진 조각 안에 해내면 점수와 기운을 받고 새 주문이 옵니다. 놓치면 아래에서 두 줄이 올라옵니다."), x + 12, y, w - 24, 13, K.Sub) + 14;
             G.Text(T("규칙 섞기"), x + 4, y + 10, 16, K.Text, Al.Left, 700); G.Text(T("기록은 규칙마다 따로 남습니다"), x + w - 4, y + 10, 12, K.Sub, Al.Right); y += 30;
-            if (!four) { bool g = C.GrainOn; if (U.Toggle("grain", x, y, w, "결 규칙", "덩이 · 울림 · 기운 능력 · 묵힌 조각", ref g)) { C.GrainOn = g; ch = true; } y += 58; if (C.GrainOn && m != Mode.Practice) { bool r = C.Rift; if (U.Toggle("rift", x, y, w, "갈라짐", "서른여섯 조각마다 판이 둘로 갈라짐", ref r)) { C.Rift = r; ch = true; } y += 58; } v = Array.IndexOf(Widths, C.Width); if (U.Choice("width", x, y, w, "판 너비", new[] { "좁게 8", "보통 12", "넓게 16" }, ref v, 100)) { C.Width = Widths[v]; ch = true; } y += 46; }
+            if (!four) { bool g = C.GrainOn; if (!ord) { if (U.Toggle("grain", x, y, w, "결 규칙", "덩이 · 울림 · 기운 능력 · 묵힌 조각", ref g)) { C.GrainOn = g; ch = true; } y += 58; } if (C.GrainOn && m != Mode.Practice) { bool r = C.Rift; if (U.Toggle("rift", x, y, w, "갈라짐", "서른여섯 조각마다 판이 둘로 갈라짐", ref r)) { C.Rift = r; ch = true; } y += 58; } v = Array.IndexOf(Widths, C.Width); if (U.Choice("width", x, y, w, "판 너비", new[] { "좁게 8", "보통 12", "넓게 16" }, ref v, 100)) { C.Width = Widths[v]; ch = true; } y += 46; }
             if (m != Mode.Practice) { v = (int)C.Gravity; if (v > 3) v = 0; if (U.Choice("grav", x, y, w, "낙하", new[] { "보통", "느리게", "빠르게", "바로 바닥" }, ref v, 84)) { C.Gravity = (GravityKind)v; ch = true; } y += 46; }
             if (_fam == SetKind.Four) { v = C.Set == SetKind.Zig ? 1 : 0; if (U.Choice("set", x, y, w, "조각", new[] { "일곱 가지 모두", "S · L 모양만" }, ref v, 140)) { C.Set = v == 1 ? SetKind.Zig : SetKind.Four; ch = true; } y += 46; }
             bool b = C.Mirror; if (U.Toggle("mirror", x, y, w, "거울", "여덟 조각마다 판의 왼쪽과 오른쪽이 바뀜", ref b)) { C.Mirror = b; ch = true; } y += 58; b = C.Fade; if (U.Toggle("fade", x, y, w, "안 보이는 판", "놓은 조각이 잠시 뒤 보이지 않음", ref b)) { C.Fade = b; ch = true; } y += 58; b = C.Flow; if (U.Toggle("flow", x, y, w, "흘러내림", "줄이 지워질 때마다 칸이 빈칸을 메우며 끝까지 내려앉음", ref b)) { C.Flow = b; ch = true; } y += 58; b = C.NoHold; if (U.Toggle("nohold", x, y, w, "홀드 없음", null, ref b)) { C.NoHold = b; ch = true; }
@@ -186,6 +192,9 @@ namespace StackNow
             { "묵힌 조각과 덤 칸", "홀드에 넣은 조각은 여덟 조각이 지나면 온결이 되어 모든 결과 이어집니다. 울림을 일으키거나 한 번에 열두 칸 넘게 녹이면 덤 홀드 칸이 스물네 조각 동안 열립니다. 닫힐 때 들어 있던 조각은 바로 다음 차례로 나옵니다." },
             { "갈라짐", "서른여섯 조각마다 판 가운데가 갈라져 열두 조각 동안 이어집니다. 왼쪽 여섯 칸과 오른쪽 여섯 칸이 따로 지워지고 따로 내려앉습니다. 갈라지는 순간 이미 차 있던 반 줄도 지워집니다. 여섯 조각 앞서 금이 자라며 알려 줍니다." },
             { "점수", "사라진 칸 × 10 × 지운 줄 수. 울림은 두 번째부터 칸마다 10점씩 더 붙고, 이어 지우기는 한 번에 10%씩 최대 두 배까지 올립니다. 판을 말끔히 비우면 2,000점입니다." },
+            { "주문", "주문 두 장이 늘 놓여 있습니다. 한 가지 결을 모아 지우기, 한 수에 여러 칸 녹이기, 울림 일으키기, 한 번에 여러 줄, 이어 지우기 다섯 가지이고, 적힌 조각 수 안에 해내야 합니다. 마치면 점수와 함께 세 결의 기운을 여섯씩 받고, 일찍 마칠수록 · 많이 마칠수록 점수가 커집니다. 놓치면 두 줄이 올라옵니다. 세 장을 마칠 때마다 한 단계 빨라집니다." },
+            { "복기", "다시 보기에서 '복기'를 누르면 조각마다 놓을 수 있던 모든 자리를 실제 규칙으로 놓아 봅니다. 한 수에 한 줄 반 넘게 더 지울 수 있었고 그 뒤 여섯 조각 안에도 살리지 못한 때를 다섯 곳까지 골라, 어디에 놓으면 됐는지 보여 줍니다. 그 자리에 놓아 보거나, 그 순간부터 연습장에서 이어 둘 수 있습니다." },
+            { "오늘의 판과 도전장", "오늘의 판은 날짜로 정해집니다. 같은 날이면 PC 와 폰 어디서나 규칙과 조각 차례가 같습니다. 도전장은 방금 한 판의 규칙 · 조각 차례 · 내 기록을 담은 짧은 글입니다. 결과 화면에서 복사해 보내면 받은 사람이 똑같은 판에 도전합니다. 서버에 아무것도 올리지 않습니다." },
             { "대전", "사라진 칸 열두 칸마다 한 줄을 보냅니다(한 줄 몫만 지우면 0, 네 줄 몫부터 하나 더). 울림마다 두 줄, 이어 지우기 세 번마다 한 줄, 끼움은 한 줄을 더하고, 40초마다 한 줄씩 세집니다. 내가 받을 줄부터 깎입니다." },
         };
         int _tab;
@@ -213,7 +222,7 @@ namespace StackNow
 
         public static void Panel(Screen s, float x, float y, float w, float h)
         {
-            var U = s.U; var G = s.G; var K = s.K; if (U.Tabs("st", x, y, Math.Min(w, 620), new[] { "조작 느낌", "키", "화면", "소리", "앱" }, ref _tab)) { _bind = -1; _keyReset = false; } float y0 = y + 50; float hh = h - 50; float yy = U.ScrollBegin("set" + _tab, x, y0, w + 8, hh, _tab == 1 ? 15 * 44 + 90 : _tab == 0 ? 600 : _tab == 2 ? 910 : 440) + 5; bool c = false;
+            var U = s.U; var G = s.G; var K = s.K; if (U.Tabs("st", x, y, Math.Min(w, 620), new[] { "조작 느낌", "키", "화면", "소리", "앱" }, ref _tab)) { _bind = -1; _keyReset = false; } float y0 = y + 50; float hh = h - 50; float yy = U.ScrollBegin("set" + _tab, x, y0, w + 8, hh, _tab == 1 ? 15 * 44 + 90 : _tab == 0 ? 660 : _tab == 2 ? 910 : 440) + 5; bool c = false;
             bool Sl(string key, string name, float def, float min, float max, float step, string unit, string sub) { float v = (float)Kit.GetNum(key, def); string val = v.ToString("0") + unit; bool r = U.Slider(key, x, yy, w, name, val, ref v, min, max, step, sub); if (r) { Kit.Set(key, (double)v); c = true; } yy += sub == null ? 46 : 60; return r; }
             bool Tg(string key, string name, bool def, string sub) { bool v = Kit.GetBool(key, def); bool r = U.Toggle(key, x, yy, w, name, sub, ref v); if (r) { Kit.Set(key, v); c = true; } yy += sub == null ? 46 : 60; return r; }
             // 가진 것 가운데 고르기 (더 많은 것은 상점에서)
@@ -222,7 +231,7 @@ namespace StackNow
             {
                 case 0:
                     bool Sp(string key, string name, string sub, string unit, double def, double min, double max, bool inst) { double v = Kit.GetNum(key, def); bool r = U.Speed(key, x, yy, w, name, sub, unit, ref v, min, max, 0.1, inst); if (r) { Kit.Set(key, v); c = true; } yy += 60; return r; }
-                    Sp("mv", "좌우 이동 속도", "옆 키를 누르고 있을 때 1초에 몇 칸. 끝까지 올리면 벽까지 바로", "칸/초", Opt.DefMove, 5, Opt.MaxSpeed, true); Sp("das", "이동 반복 시작", "누르고 있을 때 저절로 움직이기 시작하기까지의 시간", "ms", Opt.DefDas, 30, 350, false); Sp("sdf", "소프트 드롭 속도", "천천히 내리기를 누를 때 1초에 몇 줄. 끝까지 올리면 바닥까지 바로", "줄/초", Opt.DefSoft, 2, Opt.MaxSpeed, true); Sl("previews", "다음 조각 미리 보기", 5, 0, 6, 1, "", "0은 기록이 따로 남습니다"); Tg("ghost", "떨어질 자리 표시", true, null); Tg("autopause", "다른 창으로 가면 일시정지", true, null);
+                    Sp("mv", "좌우 이동 속도", "옆 키를 누르고 있을 때 1초에 몇 칸. 끝까지 올리면 벽까지 바로", "칸/초", Opt.DefMove, 5, Opt.MaxSpeed, true); Sp("das", "이동 반복 시작", "누르고 있을 때 저절로 움직이기 시작하기까지의 시간", "ms", Opt.DefDas, 30, 350, false); Sp("sdf", "소프트 드롭 속도", "천천히 내리기를 누를 때 1초에 몇 줄. 끝까지 올리면 바닥까지 바로", "줄/초", Opt.DefSoft, 2, Opt.MaxSpeed, true); Sl("previews", "다음 조각 미리 보기", 5, 0, 6, 1, "", "0은 기록이 따로 남습니다"); Tg("ghost", "떨어질 자리 표시", true, null); Tg("autopause", "다른 창으로 가면 일시정지", true, null); if (Tg("guard", "잘못 내리기 막기", true, "조각이 저절로 굳은 바로 뒤의 '바로 내리기'는 받지 않음")) Opt.Cache();
                     if (Tg("assist", "어시스트 (마우스 · 터치)", false, "판을 클릭하면 그곳에 가장 잘 맞는 자리로 들어감. 기록은 따로 남음")) Opt.Cache(); if (Opt.cAssist) Sl("assist.n", "먼저 보여 줄 추천 자리", 3, 0, 5, 1, "", null);
                     if (U.Button("fast", x, yy + 6, 200, 38, "빠른 손 값으로", 0, 13)) { Kit.Set("das", 95.0); Kit.Set("mv", 0.0); Kit.Set("sdf", 0.0); } if (U.Button("norm", x + 212, yy + 6, 200, 38, "기본값으로", 0, 13)) { Kit.Set("das", null); Kit.Set("mv", null); Kit.Set("sdf", null); } break;
                 case 1:

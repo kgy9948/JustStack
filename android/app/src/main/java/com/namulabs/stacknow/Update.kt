@@ -21,7 +21,8 @@ import java.net.URL
 import kotlin.concurrent.thread
 import kotlin.math.min
 
-class Release(val ver: String, val notes: String, val url: String, val size: Long)
+/** sha = 릴리스에 적힌 파일의 SHA-256 (소문자 64자, 없으면 빈 글) */
+class Release(val ver: String, val notes: String, val url: String, val size: Long, val sha: String = "")
 
 object Update {
     /** 저장소 이름. 1.4.0 부터 JustStack — 이름을 바꾸기 전에 낸 목록에는 옛 이름으로 들어 있음 */
@@ -52,18 +53,29 @@ object Update {
     }
     /** APK 가 붙은 가장 새 정식 릴리스 (PC 만 새로 낸 릴리스는 건너뜀) */
     fun pick(a: JSONArray): Release? {
-        for (i in 0 until a.length()) { val r = a.getJSONObject(i); if (r.optBoolean("prerelease") || r.optBoolean("draft")) continue; val fs = r.optJSONArray("assets") ?: continue; for (k in 0 until fs.length()) { val f = fs.getJSONObject(k); if (ASSET.matches(f.optString("name"))) return Release(r.optString("tag_name").removePrefix("v"), r.optString("body"), f.getString("browser_download_url"), f.optLong("size")) } }; return null
+        for (i in 0 until a.length()) { val r = a.getJSONObject(i); if (r.optBoolean("prerelease") || r.optBoolean("draft")) continue; val fs = r.optJSONArray("assets") ?: continue; for (k in 0 until fs.length()) { val f = fs.getJSONObject(k); if (ASSET.matches(f.optString("name"))) return Release(r.optString("tag_name").removePrefix("v"), r.optString("body"), f.getString("browser_download_url"), f.optLong("size"), sha(f.optString("digest"))) } }; return null
     }
+    private val HEX = Regex("sha256:[0-9a-fA-F]{64}"); private val FROM = Regex("https://github\\.com/kgy9948/(JustStack|StackNow)/releases/download/[^/?#]+/[^/?#]+\\.apk")
+    private fun sha(d: String) = if (HEX.matches(d)) d.substring(7).lowercase(java.util.Locale.ROOT) else ""
+    /** 이 게임의 릴리스에서만 받음 */
+    fun ours(u: String) = FROM.matches(u)
+    /** 목록에 SHA-256 이 빠져 있으면 GitHub 에, 그다음 사이트 목록에 물어봄 */
+    private fun digest(r: Release): String {
+        if (r.sha.isNotEmpty()) return r.sha; for (n in NAMES) runCatching { pick(JSONArray(text("$api/repos/kgy9948/$n/releases?per_page=6")))?.let { if (it.ver == r.ver && it.url == r.url && it.sha.isNotEmpty()) return it.sha } }
+        runCatching { val p = JSONObject(text("$site/releases.json")).getJSONObject("repos"); for (n in NAMES) p.optJSONArray(n)?.let { a -> pick(a)?.let { if (it.ver == r.ver && it.url == r.url && it.sha.isNotEmpty()) return it.sha } } }; return ""
+    }
+    fun sha256(f: File): String { val m = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; m.update(b, 0, k) } }; return m.digest().joinToString("") { "%02x".format(it) } }
     private fun open(u: String) = (URL(u).openConnection() as HttpURLConnection).apply { connectTimeout = 8000; readTimeout = 15000; setRequestProperty("User-Agent", "JustStack/${BuildConfig.VERSION_NAME}") }
     private fun text(u: String): String { val c = open(u); try { if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}"); return c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() } }
 
     fun download(act: MainActivity) {
-        val r = found ?: return; if (st == St.Loading || st == St.Installing) return; if (!BuildConfig.DEBUG && !r.url.startsWith("https://github.com/kgy9948/")) { fail("받을 주소가 올바르지 않습니다."); return }
+        val r = found ?: return; if (st == St.Loading || st == St.Installing) return; if (!BuildConfig.DEBUG && !ours(r.url)) { fail("받을 주소가 올바르지 않습니다."); return }
         if (!act.packageManager.canRequestPackageInstalls()) { st = St.Allow; redraw(); return }
         AfterUpdate.ask(act); st = St.Loading; part = 0f; thread(isDaemon = true, name = "update-get") {
             try {
                 val dir = File(app.cacheDir, "update").apply { mkdirs() }; val f = File(dir, "JustStack.apk"); val c = open(r.url)
                 try { if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}"); val all = if (r.size > 0) r.size else c.contentLengthLong; if (all > 200L shl 20) throw IOException("size"); var n = 0L; c.inputStream.use { i -> f.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val k = i.read(b); if (k < 0) break; o.write(b, 0, k); n += k; if (n > 200L shl 20) throw IOException("size"); if (all > 0) { part = n / all.toFloat(); redraw() } } } }; if (all > 0 && n != all) throw IOException("size $n / $all") } finally { c.disconnect() }
+                val want = digest(r); if (want.isEmpty()) { f.delete(); fail("새 버전의 확인 값(SHA-256)을 찾지 못해 설치하지 않았습니다. 잠시 뒤 다시 해 주세요."); return@thread }; if (sha256(f) != want) { f.delete(); fail("받은 파일이 릴리스의 것과 달라 설치하지 않았습니다. 다시 받아 주세요."); return@thread }
                 val bad = verify(f, r); if (bad != null) { f.delete(); fail(bad); return@thread }; file = f; install(f)
             } catch (e: Exception) { android.util.Log.w("JustStack", "update: $e"); fail("받는 도중 끊겼습니다. 잠시 뒤 다시 해 주세요.") }
         }

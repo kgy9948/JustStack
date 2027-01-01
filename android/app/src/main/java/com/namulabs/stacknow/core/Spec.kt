@@ -73,7 +73,7 @@ class Rng(seed: Long, raw: Boolean = false) {
     fun copy() = Rng(s, true)
 }
 
-enum class Mode { Endless, Sprint, Timed, Four, Survive, Puzzle, Versus, Practice, Lesson, Quad, Penta }
+enum class Mode { Endless, Sprint, Timed, Four, Survive, Puzzle, Versus, Practice, Lesson, Quad, Penta, Orders }
 enum class Act { Left, Right, Soft, Hard, Cw, Ccw, Flip, Hold, Slot, Water, Wood, Stone, Shake, Split }
 enum class Gravity { Normal, Slow, Fast, Instant, None }
 enum class SetKind { Full, Small, Big, Four, Zig, Five, Six }

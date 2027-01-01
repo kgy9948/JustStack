@@ -1,6 +1,7 @@
 // 화면: Direct3D 11 + Direct2D, 플립 방식 스왑 체인 + 대기 핸들(대기 프레임 1) → 모니터 주사율에 맞춰 고르게, 입력 지연은 작게
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using SharpDX;
 using SharpDX.Direct2D1;
@@ -137,13 +138,15 @@ namespace StackNow
             if (wrap) f.SetLineSpacing(LineSpacingMethod.Uniform, size * 1.5f, size * 1.15f);
             return _fmt[k] = f;
         }
-        // 글자 배치는 비싸서 그대로 다시 씀 (많아지면 비움)
+        // 글자 배치는 비싸서 그대로 다시 씀. 많아지면 지난 묶음에서 한동안 쓰지 않은 것만, 한 화면에 몇 개씩 버림 (한꺼번에 비우면 그 순간 화면이 끊김)
         struct Lk : IEquatable<Lk> { public string S; public float Z, W; public int K; public bool Equals(Lk o) => Z == o.Z && W == o.W && K == o.K && S == o.S; public override int GetHashCode() => S.GetHashCode() ^ (int)(Z * 64) * 397 ^ K * 7919 ^ (int)W; }
-        readonly Dictionary<Lk, TextLayout> _lay = new Dictionary<Lk, TextLayout>();
+        Dictionary<Lk, TextLayout> _lay = new Dictionary<Lk, TextLayout>(), _layOld = new Dictionary<Lk, TextLayout>(); readonly Stack<TextLayout> _layBin = new Stack<TextLayout>();
         TextLayout Lay(string s, float size, int weight, Al al, float w, float h, bool wrap)
         {
             var k = new Lk { S = s, Z = size, W = w, K = weight * 8 + (int)al * 2 + (wrap ? 1 : 0) }; if (_lay.TryGetValue(k, out var l)) return l;
-            if (_lay.Count > 500) { foreach (var o in _lay.Values) o.Dispose(); _lay.Clear(); }
+            for (int i = 0; i < 2 && _layBin.Count > 0; i++) _layBin.Pop().Dispose();
+            if (_lay.Count > 400) { foreach (var o in _layOld.Values) _layBin.Push(o); _layOld = _lay; _lay = new Dictionary<Lk, TextLayout>(); }
+            if (_layOld.TryGetValue(k, out l)) { _layOld.Remove(k); return _lay[k] = l; }
             return _lay[k] = new TextLayout(_fw, s, Fmt(size, weight, al, wrap), w, h);
         }
         /// <summary>한 줄 글: y 는 가운데</summary>
@@ -186,6 +189,6 @@ namespace StackNow
             _b?.Dispose(); if (C != null) C.Target = null; _target?.Dispose(); C?.Dispose(); _d2?.Dispose(); _f2?.Dispose(); _sc?.Dispose(); Dev?.Dispose();
         }
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-        public void Dispose() { foreach (var l in _lay.Values) l.Dispose(); foreach (var f in _fmt.Values) f.Dispose(); Free(); _fw?.Dispose(); }
+        public void Dispose() { foreach (var l in _lay.Values.Concat(_layOld.Values).Concat(_layBin)) l.Dispose(); foreach (var f in _fmt.Values) f.Dispose(); Free(); _fw?.Dispose(); }
     }
 }

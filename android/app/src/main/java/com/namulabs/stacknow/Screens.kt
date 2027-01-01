@@ -34,15 +34,15 @@ object Lessons {
 fun Lesson.phoneConfig(i: Int) = config(i).apply { touch = i >= Data.lessons.size }
 
 object Menu {
-    val modes = listOf(Mode.Endless, Mode.Sprint, Mode.Timed, Mode.Four, Mode.Survive, Mode.Versus, Mode.Puzzle, Mode.Practice)
+    val modes = listOf(Mode.Endless, Mode.Sprint, Mode.Timed, Mode.Four, Mode.Survive, Mode.Orders, Mode.Versus, Mode.Puzzle, Mode.Practice)
     /** 고정 모드: 조각 묶음 넷. 여덟 모드와 기록이 묶음마다 따로 */
     val fams = listOf(SetKind.Full, SetKind.Four, SetKind.Five, SetKind.Six); val famSub = listOf("2 ~ 5칸 조각", "4칸 조각만", "5칸 조각만 (펜토미노)", "2 ~ 6칸 조각"); val famIcon = intArrayOf(8, 12, 22, 66)
     fun famOf(s: SetKind) = when (s) { SetKind.Zig -> SetKind.Four; SetKind.Small, SetKind.Big -> SetKind.Full; else -> s }
     fun famName(s: SetKind) = when (famOf(s)) { SetKind.Four -> "Ttacks"; SetKind.Five -> "Ptacks"; SetKind.Six -> "Htacks"; else -> "Stacks" }
     fun title(c: Config) = if (c.mode == Mode.Lesson || c.mode == Mode.Quad || c.mode == Mode.Penta) T(PlayScreen.modeName(c)) else famName(c.set) + " · " + T(PlayScreen.modeName(c))
     fun name(m: Mode) = if (m == Mode.Four) "4와이드" else PlayScreen.modeName(Config(mode = m))
-    fun desc(m: Mode) = when (m) { Mode.Endless -> "점점 빨라지는 판에서 막힐 때까지"; Mode.Sprint -> "정한 줄 수를 가장 빨리"; Mode.Timed -> "정한 시간 안에 가장 높은 점수"; Mode.Four -> "네 칸 너비에서 끊지 않고 이어 지우기"; Mode.Survive -> "아래에서 줄이 올라오는 판에서 오래"; Mode.Versus -> "사람 또는 컴퓨터와 줄을 주고받기"; Mode.Quad -> "네 칸짜리 일곱 가지, 또는 S · L 모양만"; Mode.Penta -> "펜토미노 열여덟 가지로 두는 어려운 판"; Mode.Puzzle -> "정해진 조각으로 판 비우기"; else -> "되돌리기 · 조각 고르기 · 시간 없음" }
-    val icon = intArrayOf(5, 3, 8, 4, 11, 6, 10, 2)
+    fun desc(m: Mode) = when (m) { Mode.Endless -> "점점 빨라지는 판에서 막힐 때까지"; Mode.Sprint -> "정한 줄 수를 가장 빨리"; Mode.Timed -> "정한 시간 안에 가장 높은 점수"; Mode.Four -> "네 칸 너비에서 끊지 않고 이어 지우기"; Mode.Survive -> "아래에서 줄이 올라오는 판에서 오래"; Mode.Versus -> "사람 또는 컴퓨터와 줄을 주고받기"; Mode.Orders -> "결로 하는 부탁을 정한 조각 안에"; Mode.Quad -> "네 칸짜리 일곱 가지, 또는 S · L 모양만"; Mode.Penta -> "펜토미노 열여덟 가지로 두는 어려운 판"; Mode.Puzzle -> "정해진 조각으로 판 비우기"; else -> "되돌리기 · 조각 고르기 · 시간 없음" }
+    val icon = intArrayOf(5, 3, 8, 4, 11, 9, 6, 10, 2)
     fun variant(c: Config): String {
         val l = ArrayList<String>(); if (c.mode != Mode.Four && c.width != 12 && c.mode != Mode.Puzzle) l.add(I18n.f("너비 {0}칸", c.width)); when (c.gravity) { Gravity.Slow -> l.add(T("느린 낙하")); Gravity.Fast -> l.add(T("빠른 낙하")); Gravity.Instant -> l.add(T("바로 바닥")); else -> {} }
         if (c.mirror) l.add(T("거울")); if (c.fade) l.add(T("안 보이는 판")); if (c.flow) l.add(T("흘러내림")); if (c.noHold) l.add(T("홀드 없음")); if (c.assist) l.add(T("어시스트")); when (c.set) { SetKind.Small -> l.add(T("작은 조각")); SetKind.Big -> l.add(T("큰 조각")); SetKind.Zig -> l.add(T("S · L 모양만")); else -> {} }
@@ -65,6 +65,10 @@ class HomeScreen(a: App) : Screen(a) {
         Menu.fams.forEachIndexed { i, f -> val fx = x0 + i * (fw + 6); val on = i == Opt.family; if (u.card("f$i", fx, y0, fw, fh, on) && !on) { Opt.family = i; Opt.save(); reset() }; if (on) g.round(fx + 1, y0 + 1, fw - 2, fh - 2, 13f, alpha(k.accent, .14f)); a.tiles.prepare(g, k, 7f, Opt.patterns); if (!wide) a.tiles.piece(g, Piece(Menu.famIcon[i], if (i == 3) 4 else i + 1), fx + fw / 2, y0 + 20, 7f); g.fit(Menu.famName(f), fx + fw / 2, y0 + (if (wide) 22 else 45), 16f, fw - 8, if (on) k.accent else k.text, Al.C, 800); g.fit(T(Menu.famSub[i]).substringBefore(" ("), fx + fw / 2, y0 + (if (wide) 43 else 64), 10.5f, fw - 8, k.sub, Al.C) }
         val y1 = y0 + fh + 10; val line = if (wide) 6 else 3; val by = g.h - g.bottom - 14 - hh - (if (wide) 0f else hh + 8); val rows = (Menu.modes.size + 1) / 2; val ch = ((by - 10 - y1) / rows - 8).coerceIn(66f, 92f); val y = u.scrollBegin("home", x0, y1, w, by - 8 - y1, rows * (ch + 8)); val c2 = (w - 8) / 2; a.tiles.prepare(g, k, 9f, Opt.patterns)
         Menu.modes.forEachIndexed { i, m -> val x = x0 + i % 2 * (c2 + 8); val cy = y + i / 2 * (ch + 8); val hit = u.card("m$i", x, cy, c2, ch); a.tiles.piece(g, Piece(Menu.icon[i], 1 + i % 3), x + 27, cy + ch / 2, 9f); val d = T(Menu.desc(m)); val dh = g.paraH(d, c2 - 60, 11.5f); val ty = cy + (ch - 20 - dh) / 2; g.fit(T(Menu.name(m)), x + 54, ty + 8, 15f, c2 - 62, k.text, Al.L, 700); g.para(d, x + 54, ty + 20, c2 - 60, 11.5f, k.sub); if (hit) a.go(if (m == Mode.Puzzle) PuzzleScreen(a) else ModeScreen(a, m)) }
+        run {
+            val x = x0 + c2 + 8; val cy = y + 4 * (ch + 8); val day = Daily.day(); val hit = u.card("daily", x, cy, c2, ch); val ix = x + 14; val iy = cy + ch / 2 - 14; g.round(ix, iy, 26f, 28f, 6f, alpha(k.accent, .18f)); g.frame(ix, iy, 26f, 28f, 6f, k.accent, 1.5f); g.rect(ix, iy + 7, 26f, 1.5f, k.accent); g.text("${day % 100}", ix + 13, iy + 18, 12.5f, k.accent, Al.C, 800)
+            val d = T("모두에게 같은 하루 한 판 · 도전장"); val dh = g.paraH(d, c2 - 60, 11.5f); val ty = cy + (ch - 20 - dh) / 2; val ok = Store.dayBest(day, false) != null || Store.dayBest(day, true) != null; g.fit(T("오늘의 판"), x + 54, ty + 8, 15f, c2 - (if (ok) 80 else 62), k.text, Al.L, 700); if (ok) g.text("✓", x + c2 - 14, ty + 8, 15f, k.good, Al.C, 800); g.para(d, x + 54, ty + 20, c2 - 60, 11.5f, k.sub); if (hit) a.go(DailyScreen(a))
+        }
         u.scrollEnd(); val names = listOf("배우기", "상점", "도전과제", "기록", "도움말", "설정").map { T(it) }; val even = (w - 8 * (line - 1)) / line
         // 한 줄에 여섯이면 글 길이에 맞춰 너비를 나눔 (영어의 긴 이름이 작아지지 않게)
         val need = names.map { g.measure(it, 14f, 700) + 17 }; val rest = if (wide) (w - 8 * (line - 1) - need.sum()) / line else 0f; var bx = x0
@@ -85,8 +89,10 @@ class ModeScreen(a: App, m: Mode, private val fam: SetKind = Menu.fams[Opt.famil
         if (fam == SetKind.Four) c.set = if (ch("set", "조각", listOf("일곱 가지 모두", "S · L 모양만"), if (c.set == SetKind.Zig) 1 else 0) == 1) SetKind.Zig else SetKind.Four
         if (Opt.control == 3 && m != Mode.Practice) y += g.para(T(if (user) "사람과의 대전에서는 어시스트 대신 '짚어 놓기'로 둡니다." else "어시스트로 둔 판의 기록은 따로 남습니다."), x, y, w, 12.5f, k.accent, 600) + 12
         if (two) recs.addAll(top5) else if (top5.isNotEmpty()) { g.text(T("이 규칙의 기록"), x, y + 10, 14f, k.text, Al.L, 700); y += 26; top5.take(3).forEachIndexed { i, r -> val hit = u.card("r$i", x, y, w, 40f); g.text("${i + 1}", x + 20, y + 20, 14f, if (i == 0) k.accent else k.sub, Al.C, 800); g.text(Store.show(m, r.value), x + 40, y + 20, 15.5f, k.text, Al.L, 700); g.text(DAY.format(Date(r.whenMs)) + (if (r.replay != null) "  ▶" else ""), x + w - 12, y + 20, 12f, k.sub, Al.R); if (hit && r.replay != null) a.watch(r.replay) { ModeScreen(a, m, fam) }; y += 46 }; y += 6 }
+        if (!user && m != Mode.Practice && m != Mode.Versus) { val rv = tg("rival", "내 최고 기록과 나란히", "가장 잘한 판을 옆에서 함께 돌리고 얼마나 앞섰는지 보여 줌", Opt.rival); if (rv != Opt.rival) { Opt.rival = rv; Opt.save() } }
+        if (m == Mode.Orders) y += g.para(T("주문 두 장이 늘 놓여 있습니다. 적힌 일을 정해진 조각 안에 해내면 점수와 기운을 받고 새 주문이 옵니다. 놓치면 아래에서 두 줄이 올라옵니다."), x, y, w, 13f, k.sub) + 12
         g.text(T("규칙 섞기"), x, y + 12, 16f, k.text, Al.L, 800); g.fit(T("기록은 규칙마다 따로 남습니다"), x + w, y + 12, 11.5f, w * .6f, k.sub, Al.R); y += 32
-        if (!four) { c.grain = tg("grain", "결 규칙", "덩이 · 울림 · 기운 능력 · 묵힌 조각", c.grain); if (c.grain && !user) c.touch = tg("touch", "손끝 규칙 (폰 전용)", "문지르기 · 흔들어 털기 · 두 손가락 가르기", c.touch); if (c.grain && m != Mode.Practice) c.rift = tg("rift", "갈라짐", "서른여섯 조각마다 판이 둘로 갈라짐", c.rift); c.width = WID[ch("wid", "판 너비", listOf("좁게 8", "보통 12", "넓게 16"), WID.indexOf(c.width))] }
+        if (!four) { if (m != Mode.Orders) c.grain = tg("grain", "결 규칙", "덩이 · 울림 · 기운 능력 · 묵힌 조각", c.grain); if (c.grain && !user) c.touch = tg("touch", "손끝 규칙 (폰 전용)", "문지르기 · 흔들어 털기 · 두 손가락 가르기", c.touch); if (c.grain && m != Mode.Practice) c.rift = tg("rift", "갈라짐", "서른여섯 조각마다 판이 둘로 갈라짐", c.rift); c.width = WID[ch("wid", "판 너비", listOf("좁게 8", "보통 12", "넓게 16"), WID.indexOf(c.width))] }
         if (m != Mode.Practice) c.gravity = Gravity.entries[ch("grav", "낙하", listOf("보통", "느리게", "빠르게", "바로 바닥"), min(3, c.gravity.ordinal))]
         c.mirror = tg("mir", "거울", "여덟 조각마다 판의 왼쪽과 오른쪽이 바뀜", c.mirror); c.fade = tg("fade", "안 보이는 판", "놓은 조각이 잠시 뒤 보이지 않음", c.fade); c.flow = tg("flow", "흘러내림", "줄이 지워질 때마다 칸이 빈칸을 메우며 끝까지 내려앉음", c.flow); c.noHold = tg("nh", "홀드 없음", null, c.noHold)
         if (u.button("reset", x, y + 6, w, 42f, T("규칙을 기본으로"), 0, 14f)) { val d = Config.of(m); c.width = d.width; c.grain = d.grain; c.rift = d.rift; c.gravity = d.gravity; c.set = fam; c.mirror = false; c.fade = false; c.flow = false; c.noHold = false; c.touch = m != Mode.Four && m != Mode.Practice }; y += 60; content = y - y1; u.scrollEnd(); if (before != c) Opt.saveMode(c)
@@ -166,6 +172,9 @@ class HelpScreen(a: App) : Screen(a) {
             "묵힌 조각과 덤 칸" to "홀드에 넣은 조각은 여덟 조각이 지나면 온결이 되어 모든 결과 이어집니다. 울림을 일으키거나 한 번에 열두 칸 넘게 녹이면 덤 홀드 칸이 스물네 조각 동안 열립니다. 닫힐 때 들어 있던 조각은 바로 다음 차례로 나옵니다.",
             "갈라짐" to "서른여섯 조각마다 판 가운데가 갈라져 열두 조각 동안 이어집니다. 왼쪽 여섯 칸과 오른쪽 여섯 칸이 따로 지워지고 따로 내려앉습니다. 갈라지는 순간 이미 차 있던 반 줄도 지워집니다. 여섯 조각 앞서 금이 자라며 알려 줍니다.",
             "점수" to "사라진 칸 × 10 × 지운 줄 수. 울림은 두 번째부터 칸마다 10점씩 더 붙고, 이어 지우기는 한 번에 10%씩 최대 두 배까지 올립니다. 판을 말끔히 비우면 2,000점입니다.",
+            "주문" to "주문 두 장이 늘 놓여 있습니다. 한 가지 결을 모아 지우기, 한 수에 여러 칸 녹이기, 울림 일으키기, 한 번에 여러 줄, 이어 지우기 다섯 가지이고, 적힌 조각 수 안에 해내야 합니다. 마치면 점수와 함께 세 결의 기운을 여섯씩 받고, 일찍 마칠수록 · 많이 마칠수록 점수가 커집니다. 놓치면 두 줄이 올라옵니다. 세 장을 마칠 때마다 한 단계 빨라집니다.",
+            "복기" to "다시 보기에서 '복기'를 누르면 조각마다 놓을 수 있던 모든 자리를 실제 규칙으로 놓아 봅니다. 한 수에 한 줄 반 넘게 더 지울 수 있었고 그 뒤 여섯 조각 안에도 살리지 못한 때를 다섯 곳까지 골라, 어디에 놓으면 됐는지 보여 줍니다. 그 자리에 놓아 보거나, 그 순간부터 연습장에서 이어 둘 수 있습니다.",
+            "오늘의 판과 도전장" to "오늘의 판은 날짜로 정해집니다. 같은 날이면 PC 와 폰 어디서나 규칙과 조각 차례가 같습니다. 도전장은 방금 한 판의 규칙 · 조각 차례 · 내 기록을 담은 짧은 글입니다. 결과 화면에서 복사해 보내면 받은 사람이 똑같은 판에 도전합니다. 서버에 아무것도 올리지 않습니다.",
             "대전" to "사라진 칸 열두 칸마다 한 줄을 보냅니다(한 줄 몫만 지우면 0, 네 줄 몫부터 하나 더). 울림마다 두 줄, 이어 지우기 세 번마다 한 줄, 끼움은 한 줄을 더하고, 40초마다 한 줄씩 세집니다. 내가 받을 줄부터 깎입니다.")
     }
 }

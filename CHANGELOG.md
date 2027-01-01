@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.6.0 (2027-01-02) — 복기 · 주문 모드 · 오늘의 판과 도전장 · Review, Orders mode, daily game and challenges
+Windows 와 Android 에 함께 들어갑니다. 코인 · 산 물건 · 기록 · 다시 보기 · 설정은 그대로 이어집니다.
+- **복기**: 다시 보기에서 '복기'를 누르면 조각마다 놓을 수 있던 자리를 실제 규칙으로 모두 놓아 보고, 훨씬 많이 지울 수 있었던 순간을 다섯 곳까지 짚어 줍니다. 어디에 놓으면 됐는지 보고, 그 자리에 놓아 보고, **그 순간부터 연습장에서 이어 둘** 수 있습니다
+- **주문 모드**: 결 모아 지우기 · 한 수에 여러 칸 녹이기 · 울림 · 여러 줄 · 이어 지우기 가운데 두 장이 늘 놓여 있습니다. 정해진 조각 안에 해내면 점수와 기운을 받고, 놓치면 두 줄이 올라옵니다
+- **오늘의 판**: 날짜마다 하나, PC 와 폰 어디서나 같은 규칙 · 같은 조각 차례입니다. 지난 두 주의 판도 언제든 할 수 있습니다
+- **도전장**: 방금 한 판을 짧은 글(JS1-…)로 복사해 보내면 받은 사람이 똑같은 판에 도전합니다. 서버를 쓰지 않습니다
+- **내 최고 기록과 나란히**: 가장 잘한 판을 옆에서 함께 돌리고 얼마나 앞섰는지 보여 줍니다 (모드 화면에서 켬)
+- **잘못 내리기 막기 (Windows)**: 조각이 저절로 굳은 바로 뒤에 누른 '바로 내리기'가 다음 조각을 떨어뜨리지 않습니다. 설정에서 끌 수 있습니다
+- **다시 보기에서 판 아래쪽이 막대에 가려지던 것을 고쳤습니다 (Windows)**
+- **안전**: 망가지거나 손댄 다시 보기 파일은 열지 않고 거절합니다. Android 의 앱 안 업데이트는 릴리스에 적힌 확인 값(SHA-256)이 맞을 때만 설치합니다
+- **Android 에서 키보드나 게임패드를 쓰면 화면 전체가 뿌옇게 밝아지던 것을 고쳤습니다**
+- 새 도전과제 4개
+
+---
+On Windows and Android alike. Coins, items, records, replays and settings carry over.
+- **Review**: press "Review" in a replay and the game tries every spot each piece could have reached, using the real rules, and picks up to five moments where you could have cleared far more. See where the piece belonged, try the drop, or **play on from that moment** in Practice
+- **Orders mode**: two orders are always open, such as clearing cells of one grain, melting many cells in one move, causing an echo, clearing several lines at once or several times in a row. Finish one within its number of pieces for points and charge; miss one and two rows rise
+- **Daily game**: one per date, with the same rules and piece order on PC and phone. The last two weeks stay playable
+- **Challenges**: copy the game you just played as a short text (JS1-…), send it, and the other person plays the very same game. No server involved
+- **Race my best game**: your best game runs beside you and shows how far ahead you are (turn it on in the mode screen)
+- **Block accidental drops (Windows)**: a hard drop pressed right after a piece locked by itself no longer drops the next one. You can turn it off in Settings
+- **Replays no longer hide the bottom rows behind the playback bar (Windows)**
+- **Safety**: damaged or altered replay files are refused. On Android, in-app updates install only when the SHA-256 stated in the release matches
+- **On Android the whole screen no longer turns pale when you use a keyboard or gamepad**
+- Four new achievements
+
 ## 1.5.1 (2026-12-25) — 업데이트 고침 · Update fix
 - 앱 안에서 업데이트하면 지금 쓰는 JustStack 이 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다 (PC)
 - **Android 1.5.1**: 앱을 켜면 Google 의 'Android 개발자 확인' 제도를 알려 주는 안내가 나옵니다. 이번만 닫기 · 다음 업데이트까지 닫기 · 평생 보지 않기 중에서 고르고, 설정에서 다시 볼 수 있습니다
